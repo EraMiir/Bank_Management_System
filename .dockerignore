@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+.venv
+venv
+env
+__pycache__
+*.pyc
+docs
+backup/bank_db.backup
+*.log
+.idea
+.vscode
+.DS_Store
