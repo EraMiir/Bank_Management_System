@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Account {{ account.account_number }} · Pi-bank{% endblock %}
+{% block content %}
+<a href="{% url 'client:home' %}" class="text-decoration-none">&larr; My accounts</a>
+<div class="d-flex justify-content-between align-items-center my-3">
+  <div>
+    <h1 class="h4 mb-0"><code>{{ account.account_number }}</code></h1>
+    <span class="text-muted">{{ account.account_type.type_name }} · {{ account.branch.branch_name }} · {{ account.status }}</span>
+  </div>
+  <div class="text-end">
+    <div class="kpi-label">Balance</div>
+    <div class="kpi-value">{{ account.balance|floatformat:2|intcomma }} {{ account.currency }}</div>
+  </div>
+</div>
+
+<form class="card p-3 mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label small">Type</label>{{ form.type }}</div>
+    <div class="col-md-3"><label class="form-label small">Status</label>{{ form.status }}</div>
+    <div class="col-md-2"><label class="form-label small">From</label>{{ form.date_from }}</div>
+    <div class="col-md-2"><label class="form-label small">To</label>{{ form.date_to }}</div>
+    <div class="col-md-2 d-flex gap-2">
+      <button class="btn btn-primary w-100">Filter</button>
+      <a class="btn btn-outline-secondary" href="{% url 'client:account_detail' account.account_id %}">Reset</a>
+    </div>
+  </div>
+  {% for error in form.non_field_errors %}<div class="text-danger small mt-2">{{ error }}</div>{% endfor %}
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Date</th><th>Type</th><th>Counterparty</th><th>Description</th><th>Status</th><th class="text-end">Amount</th></tr></thead>
+      <tbody>
+      {% for t in page %}
+        <tr>
+          <td>{{ t.created_at|date:"d.m.Y H:i" }}</td>
+          <td>{{ t.get_transaction_type_display }}</td>
+          <td class="small">
+            {% if t.to_account_id == account.account_id %}{{ t.from_account.account_number|default:"Cash / bank" }}
+            {% else %}{{ t.to_account.account_number|default:"Cash withdrawal" }}{% endif %}
+          </td>
+          <td>{{ t.description|default:"" }}</td>
+          <td><span class="badge {% if t.status == 'completed' %}bg-success{% elif t.status == 'pending' %}bg-warning text-dark{% else %}bg-danger{% endif %}">{{ t.status }}</span></td>
+          <td class="text-end">
+            {% if t.to_account_id == account.account_id %}<span class="amount-in">+{{ t.amount|floatformat:2|intcomma }}</span>
+            {% else %}<span class="amount-out">−{{ t.amount|floatformat:2|intcomma }}</span>{% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="empty-state">No operations match the filter.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "pagination.html" %}
+{% endblock %}

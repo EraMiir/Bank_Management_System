@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}My accounts · Pi-bank{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h3 mb-0">Hello, {{ customer.first_name }}!</h1>
+    <span class="text-muted">{{ customer.branch.branch_name }}</span>
+  </div>
+  <a class="btn btn-primary" href="{% url 'client:transfer' %}"><i class="bi bi-arrow-left-right"></i> New transfer</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card p-3">
+      <div class="kpi-label">Total in KZT (active accounts)</div>
+      <div class="kpi-value">{{ total_kzt|floatformat:2|intcomma }} ₸</div>
+      <div class="small text-muted">calculated by get_customer_total_balance()</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-3">
+      <div class="kpi-label">Accounts</div>
+      <div class="kpi-value">{{ accounts|length }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-3">
+      <div class="kpi-label">Cards</div>
+      <div class="kpi-value">{{ cards|length }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header bg-body fw-semibold">My accounts</div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Account number</th><th>Type</th><th>Branch</th><th class="text-end">Balance</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for a in accounts %}
+        <tr>
+          <td><code>{{ a.account_number }}</code></td>
+          <td>{{ a.account_type.type_name }}</td>
+          <td>{{ a.branch.city }}</td>
+          <td class="text-end fw-semibold">{{ a.balance|floatformat:2|intcomma }} {{ a.currency }}</td>
+          <td><span class="badge {% if a.status == 'active' %}bg-success{% elif a.status == 'frozen' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ a.status }}</span></td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'client:account_detail' a.account_id %}">History</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="empty-state">You have no accounts yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header bg-body fw-semibold">Last operations</div>
+      <ul class="list-group list-group-flush">
+        {% for t in recent %}
+          <li class="list-group-item d-flex justify-content-between">
+            <span>
+              <span class="badge bg-body-secondary text-body-emphasis">{{ t.transaction_type }}</span>
+              {{ t.description|default:"" }}
+              <div class="small text-muted">{{ t.created_at|date:"d M Y H:i" }} · {{ t.status }}</div>
+            </span>
+            {% if t.to_account_id in own_ids %}
+              <span class="amount-in">+{{ t.amount|floatformat:2|intcomma }}</span>
+            {% else %}
+              <span class="amount-out">−{{ t.amount|floatformat:2|intcomma }}</span>
+            {% endif %}
+          </li>
+        {% empty %}
+          <li class="list-group-item empty-state">No operations yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header bg-body fw-semibold">My cards</div>
+      <ul class="list-group list-group-flush">
+        {% for c in cards %}
+          <li class="list-group-item d-flex justify-content-between">
+            <span><i class="bi bi-credit-card"></i> <code>{{ c.masked_number }}</code>
+              <span class="small text-muted">{{ c.card_type }} · till {{ c.expiry_date|date:"m/Y" }}</span></span>
+            <span class="badge {% if c.status == 'active' %}bg-success{% else %}bg-secondary{% endif %}">{{ c.status }}</span>
+          </li>
+        {% empty %}
+          <li class="list-group-item empty-state">No cards.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

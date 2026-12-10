@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}My loans · Pi-bank{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">My loans</h1>
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead><tr><th>#</th><th>Product</th><th class="text-end">Amount</th><th>Rate</th><th>Term</th><th class="text-end">Monthly payment</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+          {% for l in loans %}
+            <tr>
+              <td>{{ l.loan_id }}</td>
+              <td>{{ l.loan_type.type_name }}</td>
+              <td class="text-end">{{ l.amount|floatformat:0|intcomma }} ₸</td>
+              <td>{{ l.interest_rate }}%</td>
+              <td>{{ l.term_months }} mo</td>
+              <td class="text-end">{{ l.monthly_payment|floatformat:2|intcomma }} ₸</td>
+              <td><span class="badge {% if l.status == 'approved' %}bg-success{% elif l.status == 'pending' %}bg-warning text-dark{% elif l.status == 'rejected' %}bg-danger{% else %}bg-secondary{% endif %}">{{ l.status }}</span></td>
+              <td><a class="btn btn-sm btn-outline-primary" href="{% url 'client:loan_detail' l.loan_id %}">Schedule</a></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8" class="empty-state">You have no loans. You can apply on the right.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer bg-body small text-muted">Monthly payment is calculated by the PostgreSQL function calc_monthly_payment().</div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card p-3">
+      <h2 class="h5">Apply for a loan</h2>
+      <form method="post" novalidate onsubmit="return confirm('Send this loan application?');">{% csrf_token %}
+        {% for field in form %}
+          <div class="mb-2">
+            <label class="form-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+        {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+        <button class="btn btn-primary w-100 mt-2">Send application</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

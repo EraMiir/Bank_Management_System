@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Loan #{{ loan.loan_id }} · Pi-bank{% endblock %}
+{% block content %}
+<a href="{% url 'client:loans' %}" class="text-decoration-none">&larr; My loans</a>
+<h1 class="h4 my-3">Loan #{{ loan.loan_id }}: {{ loan.loan_type.type_name }}</h1>
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card p-3"><div class="kpi-label">Amount</div><div class="kpi-value">{{ loan.amount|floatformat:0|intcomma }} ₸</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="kpi-label">Rate</div><div class="kpi-value">{{ loan.interest_rate }}%</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="kpi-label">Term</div><div class="kpi-value">{{ loan.term_months }} mo</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="kpi-label">Status</div><div class="kpi-value text-capitalize">{{ loan.status }}</div></div></div>
+</div>
+<div class="card">
+  <div class="card-header bg-body fw-semibold">Payment schedule</div>
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead><tr><th>Due date</th><th>Paid on</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for p in payments %}
+        <tr class="{% if p.status == 'late' %}table-danger{% endif %}">
+          <td>{{ p.due_date|date:"d.m.Y" }}</td>
+          <td>{{ p.payment_date|date:"d.m.Y"|default:"—" }}</td>
+          <td class="text-end">{{ p.amount|floatformat:2|intcomma }} ₸</td>
+          <td>{{ p.status }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="empty-state">The schedule appears after the loan is approved.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
