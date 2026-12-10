@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Access denied · Pi-bank{% endblock %}
+{% block content %}
+<div class="card p-5 text-center">
+  <div class="display-4 text-danger"><i class="bi bi-shield-lock"></i></div>
+  <h1 class="h3 mt-2">403: access denied</h1>
+  <p class="text-muted">You do not have permission to open this page. Clients can only see their own accounts and cannot open the staff panel.</p>
+  <a class="btn btn-primary" href="{% url 'home' %}">Back to my page</a>
+</div>
+{% endblock %}
