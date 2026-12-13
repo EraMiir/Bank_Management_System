@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Dashboard · Pi-bank Staff{% endblock %}
+{% block head %}
+<style>
+  .viz-root {
+    --surface-1: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #ececec;
+    --series-1: #257de0;   /* blue   - deposits, single-series bars */
+    --series-2: #f47230;   /* orange - withdrawals */
+    --series-3: #00b894;   /* aqua   - transfers */
+    --muted-bar: #b9cfe9;  /* other branches when one branch is selected */
+  }
+  /* Dark theme: the same three hues stepped for the dark card (#212529), checked for contrast and colour blindness */
+  [data-bs-theme="dark"] .viz-root {
+    --surface-1: #212529;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #3a3f45;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --muted-bar: #3a5170;
+  }
+  .chart-box { position: relative; height: 280px; }
+  .kpi-card .bi { font-size: 1.4rem; color: var(--series-1); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="viz-root">
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-0">Dashboard / Analytics</h1>
+    <span class="text-muted small">Data loaded from PostgreSQL at {{ loaded_at|date:"H:i:s" }}</span>
+  </div>
+  <form method="get" class="d-flex flex-wrap gap-2 align-items-end">
+    <div>
+      <label class="form-label small mb-0">Branch</label>
+      <select name="branch" class="form-select form-select-sm">
+        <option value="">All branches</option>
+        {% for b in branches %}<option value="{{ b.branch_id }}" {% if b.branch_id == branch_id %}selected{% endif %}>{{ b.branch_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label small mb-0">Period (operations)</label>
+      <select name="period" class="form-select form-select-sm">
+        {% for code, label in periods %}<option value="{{ code }}" {% if code == period %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-sm btn-primary"><i class="bi bi-funnel"></i> Apply</button>
+    <button class="btn btn-sm btn-outline-primary" name="refresh" value="1"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+  </form>
+</div>
+
+{% if error %}
+  <div class="alert alert-danger">
+    <strong>Could not load the dashboard data.</strong> {{ error }}<br>
+    Check that PostgreSQL is running and that scripts 01–07 were loaded, then press Refresh.
+  </div>
+{% else %}
+
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card p-3 kpi-card h-100">
+      <div class="d-flex justify-content-between"><span class="kpi-label">Customers</span><i class="bi bi-people"></i></div>
+      <div class="kpi-value">{{ kpi.customers|intcomma }}</div>
+      <div class="small text-muted">registered in {% if branch_id %}this branch{% else %}all branches{% endif %}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card p-3 kpi-card h-100">
+      <div class="d-flex justify-content-between"><span class="kpi-label">Money on accounts</span><i class="bi bi-wallet2"></i></div>
+      <div class="kpi-value">{{ kpi.balance|floatformat:0|intcomma }} ₸</div>
+      <div class="small text-muted">KZT, open accounts</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card p-3 kpi-card h-100">
+      <div class="d-flex justify-content-between"><span class="kpi-label">Transaction volume</span><i class="bi bi-arrow-left-right"></i></div>
+      <div class="kpi-value">{{ kpi.volume|floatformat:0|intcomma }} ₸</div>
+      <div class="small text-muted">{{ kpi.operations|intcomma }} completed operations in the period</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card p-3 kpi-card h-100">
+      <div class="d-flex justify-content-between"><span class="kpi-label">Active loan portfolio</span><i class="bi bi-cash-stack"></i></div>
+      <div class="kpi-value">{{ kpi.portfolio|floatformat:0|intcomma }} ₸</div>
+      <div class="small text-muted">{{ kpi.active_loans }} active loans ·
+        <a href="{% url 'staff:loans' %}?status=pending">{{ kpi.pending }} waiting for a decision</a></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">
+    <div class="card p-3 h-100">
+      <h2 class="h6">Completed operations by month, KZT</h2>
+      {% if monthly_chart.labels %}
+        <div class="chart-box"><canvas id="monthlyChart" aria-label="Operations by month"></canvas></div>
+      {% else %}<div class="empty-state">No operations for these filters.</div>{% endif %}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card p-3 h-100">
+      <h2 class="h6">Loans by status{% if branch_id %} (this branch){% endif %}</h2>
+      {% if status_chart.labels %}
+        <div class="chart-box"><canvas id="statusChart" aria-label="Loans by status"></canvas></div>
+      {% else %}<div class="empty-state">No loans for this branch.</div>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="card p-3 h-100">
+      <h2 class="h6">Money on accounts by branch, KZT</h2>
+      <div class="small text-muted mb-2">From the view v_branch_performance{% if branch_id %}; the selected branch is dark{% endif %}.</div>
+      {% if branch_chart.labels %}
+        <div class="chart-box"><canvas id="branchChart" aria-label="Balance by branch"></canvas></div>
+      {% else %}<div class="empty-state">No branches yet.</div>{% endif %}
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header bg-body fw-semibold">Top 10 customers by balance</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+          <thead><tr><th>Customer</th><th>City</th><th class="text-end">KZT balance</th><th class="text-center">Ops 90d</th><th>Segment</th><th>Risk</th></tr></thead>
+          <tbody>
+          {% for c in top_customers %}
+            <tr>
+              <td><a href="{% url 'staff:customer_detail' c.customer_id %}">{{ c.full_name }}</a></td>
+              <td>{{ c.city }}</td>
+              <td class="text-end">{{ c.kzt_balance|floatformat:0|intcomma }}</td>
+              <td class="text-center">{{ c.operations_90d }}</td>
+              <td>{{ c.activity_segment }}</td>
+              <td>{% if c.risk_level == 'High' %}<span class="badge bg-danger"><i class="bi bi-exclamation-triangle"></i> High</span>
+                  {% elif c.risk_level == 'Medium' %}<span class="badge bg-warning text-dark"><i class="bi bi-exclamation-circle"></i> Medium</span>
+                  {% else %}<span class="badge bg-success"><i class="bi bi-check-circle"></i> Low</span>{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="empty-state">No customers for this branch.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header bg-body fw-semibold">Loan products (view v_loan_portfolio)</div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Product</th><th class="text-center">Applications</th><th class="text-center">Active</th><th class="text-center">Pending</th><th class="text-end">Approval rate</th><th class="text-end">Issued, KZT</th><th class="text-center">Late payments</th><th class="text-end">Late rate</th></tr></thead>
+      <tbody>
+      {% for p in loan_products %}
+        <tr>
+          <td>{{ p.product }}</td>
+          <td class="text-center">{{ p.applications }}</td>
+          <td class="text-center">{{ p.active_loans }}</td>
+          <td class="text-center">{{ p.pending }}</td>
+          <td class="text-end">{% if p.approval_rate_pct is not None %}{{ p.approval_rate_pct }}%{% else %}—{% endif %}</td>
+          <td class="text-end">{{ p.amount_issued|floatformat:0|intcomma }}</td>
+          <td class="text-center">{{ p.late_payments }}</td>
+          <td class="text-end">{% if p.late_rate_pct is not None %}{{ p.late_rate_pct }}%{% else %}—{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="empty-state">No loan products.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<details class="card p-3">
+  <summary class="fw-semibold">Show the SQL behind this dashboard</summary>
+  {% for name, query in sql.items %}
+    <div class="mt-3"><div class="small fw-semibold">{{ name }}</div><pre class="sql mb-0">{{ query }}</pre></div>
+  {% endfor %}
+</details>
+</div>
+
+{{ monthly_chart|json_script:"monthly-data" }}
+{{ branch_chart|json_script:"branch-data" }}
+{{ status_chart|json_script:"status-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  if (typeof Chart === "undefined") return;           // no internet: tables and KPIs still work
+  let charts = [];
+  function draw() {
+  charts.forEach((c) => c.destroy());
+  charts = [];
+  const css = getComputedStyle(document.querySelector(".viz-root"));
+  const v = (name) => css.getPropertyValue(name).trim();
+  const read = (id) => { const el = document.getElementById(id); return el ? JSON.parse(el.textContent) : null; };
+  const money = (x) => new Intl.NumberFormat("en-US", {maximumFractionDigits: 0}).format(x) + " ₸";
+  const compact = (x) => new Intl.NumberFormat("en-US", {notation: "compact", maximumFractionDigits: 1}).format(x);
+
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.color = v("--text-secondary");
+  const grid = {color: v("--grid"), drawTicks: false};
+  const seriesColors = [v("--series-1"), v("--series-2"), v("--series-3")];
+
+  // 1. Stacked bars: volume by month and operation type
+  const monthly = read("monthly-data");
+  if (monthly && document.getElementById("monthlyChart")) {
+    charts.push(new Chart(document.getElementById("monthlyChart"), {
+      type: "bar",
+      data: {
+        labels: monthly.labels,
+        datasets: monthly.series.map((s, i) => ({
+          label: s.name, data: s.data, backgroundColor: seriesColors[i],
+          borderColor: v("--surface-1"), borderWidth: 1, borderRadius: 4, borderSkipped: "start",
+          maxBarThickness: 36,
+        })),
+      },
+      options: {
+        maintainAspectRatio: false,
+        interaction: {mode: "index", intersect: false},
+        plugins: {
+          legend: {position: "top", align: "start", labels: {boxWidth: 12, boxHeight: 12, color: v("--text-primary")}},
+          tooltip: {callbacks: {label: (c) => ` ${c.dataset.label}: ${money(c.parsed.y)}`}},
+        },
+        scales: {
+          x: {stacked: true, grid: {display: false}},
+          y: {stacked: true, grid, border: {display: false}, ticks: {callback: compact}},
+        },
+      },
+    }));
+  }
+
+  // 2. Horizontal bars: balance by branch (one series, so no legend)
+  const branches = read("branch-data");
+  if (branches && document.getElementById("branchChart")) {
+    const anySelected = branches.selected.some(Boolean);
+    charts.push(new Chart(document.getElementById("branchChart"), {
+      type: "bar",
+      data: {
+        labels: branches.labels,
+        datasets: [{
+          label: "KZT balance", data: branches.data, borderRadius: 4, maxBarThickness: 28,
+          backgroundColor: branches.selected.map((s) => (!anySelected || s) ? v("--series-1") : v("--muted-bar")),
+        }],
+      },
+      options: {
+        indexAxis: "y", maintainAspectRatio: false,
+        plugins: {legend: {display: false}, tooltip: {callbacks: {label: (c) => " " + money(c.parsed.x)}}},
+        scales: {x: {grid, border: {display: false}, ticks: {callback: compact}}, y: {grid: {display: false}}},
+      },
+    }));
+  }
+
+  // 3. Bars: number of loans by status (one series)
+  const statuses = read("status-data");
+  if (statuses && document.getElementById("statusChart")) {
+    charts.push(new Chart(document.getElementById("statusChart"), {
+      type: "bar",
+      data: {
+        labels: statuses.labels,
+        datasets: [{label: "Loans", data: statuses.data, backgroundColor: v("--series-1"),
+                    borderRadius: 4, maxBarThickness: 48}],
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {display: false},
+          tooltip: {callbacks: {label: (c) => ` ${c.parsed.y} loans · ${money(statuses.amounts[c.dataIndex])}`}},
+        },
+        scales: {y: {beginAtZero: true, grid, border: {display: false}, ticks: {precision: 0}}, x: {grid: {display: false}}},
+      },
+    }));
+  }
+  }
+  draw();
+  window.addEventListener("themechange", draw);   // dark / light switch in the top bar
+})();
+</script>
+{% endblock %}
