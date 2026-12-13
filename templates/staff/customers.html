@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Customers · Pi-bank Staff{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Customers</h1>
+  <a class="btn btn-primary" href="{% url 'staff:customer_new' %}"><i class="bi bi-person-plus"></i> New customer</a>
+</div>
+<form class="card p-3 mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-6">{{ form.q }}</div>
+    <div class="col-md-4">{{ form.branch }}</div>
+    <div class="col-md-2 d-flex gap-2"><button class="btn btn-primary w-100">Search</button>
+      <a class="btn btn-outline-secondary" href="{% url 'staff:customers' %}">Reset</a></div>
+  </div>
+</form>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Name</th><th>IIN</th><th>Phone</th><th>Branch</th><th class="text-center">Accounts</th><th class="text-end">KZT balance</th><th></th></tr></thead>
+      <tbody>
+      {% for c in page %}
+        <tr>
+          <td><a href="{% url 'staff:customer_detail' c.pk %}">{{ c.first_name }} {{ c.last_name }}</a></td>
+          <td>{{ c.iin }}</td>
+          <td>{{ c.phone }}</td>
+          <td>{{ c.branch.city }}</td>
+          <td class="text-center">{{ c.n_accounts }}</td>
+          <td class="text-end">{{ c.kzt_balance|default:0|floatformat:2|intcomma }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'staff:customer_edit' c.pk %}">Edit</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="empty-state">No customers found.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "pagination.html" %}
+{% endblock %}

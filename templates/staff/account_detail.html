@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ account.account_number }} · Pi-bank Staff{% endblock %}
+{% block content %}
+<a href="{% url 'staff:accounts' %}" class="text-decoration-none">&larr; Accounts</a>
+<div class="d-flex justify-content-between align-items-center my-3">
+  <div>
+    <h1 class="h4 mb-0"><code>{{ account.account_number }}</code></h1>
+    <span class="text-muted"><a href="{% url 'staff:customer_detail' account.customer_id %}">{{ account.customer }}</a>
+      · {{ account.account_type.type_name }} · {{ account.branch.branch_name }}</span>
+  </div>
+  <div class="text-end">
+    <div class="kpi-label">Balance</div>
+    <div class="kpi-value">{{ account.balance|floatformat:2|intcomma }} {{ account.currency }}</div>
+    <span class="badge {% if account.status == 'active' %}bg-success{% elif account.status == 'frozen' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ account.status }}</span>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card p-3 mb-3">
+      <h2 class="h6">Cash operation</h2>
+      <form method="post" novalidate onsubmit="return confirm('Make this cash operation?');">{% csrf_token %}
+        {% for field in cash_form %}
+          <div class="mb-2"><label class="form-label small">{{ field.label }}</label>{{ field }}
+            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+        {% endfor %}
+        <button class="btn btn-primary w-100">Run</button>
+        <div class="form-text">The balance is changed by the PostgreSQL trigger apply_transaction.</div>
+      </form>
+    </div>
+    <div class="card p-3">
+      <h2 class="h6">Account status</h2>
+      <form method="post" action="{% url 'staff:account_status' account.pk %}" class="d-flex flex-wrap gap-2"
+            onsubmit="return confirm('Change the account status?');">{% csrf_token %}
+        {% if account.status != 'active' %}<button name="status" value="active" class="btn btn-outline-success btn-sm">Activate</button>{% endif %}
+        {% if account.status == 'active' %}<button name="status" value="frozen" class="btn btn-outline-warning btn-sm">Freeze</button>{% endif %}
+        {% if account.status != 'closed' %}<button name="status" value="closed" class="btn btn-outline-danger btn-sm">Close</button>{% endif %}
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header bg-body fw-semibold">Last 20 operations</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Status</th><th class="text-end">Amount</th></tr></thead>
+          <tbody>
+          {% for t in history %}
+            <tr>
+              <td>{{ t.created_at|date:"d.m.Y H:i" }}</td>
+              <td>{{ t.transaction_type }}</td>
+              <td>{{ t.description|default:"" }}</td>
+              <td>{{ t.status }}</td>
+              <td class="text-end">{% if t.to_account_id == account.account_id %}<span class="amount-in">+{{ t.amount|floatformat:2|intcomma }}</span>{% else %}<span class="amount-out">−{{ t.amount|floatformat:2|intcomma }}</span>{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="empty-state">No operations yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
