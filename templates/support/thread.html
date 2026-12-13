@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Chat with {{ client.get_full_name|default:client.username }} · Pi-bank Staff{% endblock %}
+{% block head %}
+<style>
+  .thread-body { height: 26rem; overflow-y: auto; display: flex; flex-direction: column; gap: .5rem; }
+  .msg { max-width: 75%; padding: .5rem .8rem; border-radius: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg-staff { align-self: flex-end; background: var(--bs-primary); color: #fff; border-bottom-right-radius: .25rem; }
+  .msg-client { align-self: flex-start; background: var(--bs-secondary-bg); border-bottom-left-radius: .25rem; }
+  .msg-meta { font-size: .72rem; opacity: .75; margin-top: .15rem; }
+</style>
+{% endblock %}
+{% block content %}
+<a href="{% url 'support:inbox' %}" class="small"><i class="bi bi-arrow-left"></i> All conversations</a>
+<div class="row g-3 mt-1">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header bg-body fw-semibold">Chat with {{ client.get_full_name|default:client.username }}</div>
+      <div id="thread" class="card-body thread-body">
+        {% for m in chat %}
+          <div class="msg {% if m.from_staff %}msg-staff{% else %}msg-client{% endif %}">{{ m.text }}<div class="msg-meta">{{ m.author_name }} · {{ m.created_at|date:"d.m H:i" }}</div></div>
+        {% empty %}
+          <div id="thread-empty" class="empty-state my-auto">No messages yet.</div>
+        {% endfor %}
+      </div>
+      <form method="post" class="card-footer bg-body d-flex gap-2">{% csrf_token %}
+        <input name="text" class="form-control" maxlength="1000" placeholder="Answer the client…" autocomplete="off" required autofocus>
+        <button class="btn btn-primary"><i class="bi bi-send"></i> Send</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header bg-body fw-semibold">Client</div>
+      <div class="card-body small">
+        <div class="fw-semibold fs-6">{{ customer.full_name }}</div>
+        <div class="text-body-secondary mb-2">login: {{ client.username }}</div>
+        <div><i class="bi bi-telephone"></i> {{ customer.phone }}</div>
+        {% if customer.email %}<div><i class="bi bi-envelope"></i> {{ customer.email }}</div>{% endif %}
+        <a href="{% url 'staff:customer_detail' customer.pk %}" class="btn btn-outline-primary btn-sm mt-3">Open customer card</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {  // new client messages appear without reloading the page
+  const URL = "{% url 'support:thread_messages' client.pk %}", box = document.getElementById("thread");
+  let last = {{ last_id }};
+  box.scrollTop = box.scrollHeight;
+  async function poll() {
+    try {
+      const r = await fetch(URL + "?after=" + last, {credentials: "same-origin"});
+      if (r.ok) {
+        const data = await r.json();
+        data.messages.forEach(function (m) {
+          document.getElementById("thread-empty")?.remove();
+          const div = document.createElement("div");
+          div.className = "msg " + (m.from_staff ? "msg-staff" : "msg-client");
+          div.textContent = m.text;
+          const meta = document.createElement("div");
+          meta.className = "msg-meta";
+          meta.textContent = m.author + " · " + m.time;
+          div.appendChild(meta);
+          box.appendChild(div);
+          last = Math.max(last, m.id);
+        });
+        if (data.messages.length) box.scrollTop = box.scrollHeight;
+      }
+    } catch (e) {}
+    setTimeout(poll, 4000);
+  }
+  setTimeout(poll, 4000);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,98 @@
+<!-- Support chat window for clients: a round button in the bottom right corner of every page -->
+<style>
+  .chat-widget { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 1050; }
+  .chat-button { width: 3.4rem; height: 3.4rem; font-size: 1.4rem; position: relative; }
+  .chat-dot { position: absolute; top: .15rem; right: .15rem; width: .8rem; height: .8rem; border-radius: 50%;
+              background: #dc3545; border: 2px solid #fff; }
+  .chat-panel { position: absolute; right: 0; bottom: 4.2rem; width: min(23rem, calc(100vw - 2.5rem)); }
+  .chat-body { height: 21rem; overflow-y: auto; display: flex; flex-direction: column; gap: .45rem; }
+  .msg { max-width: 85%; padding: .45rem .7rem; border-radius: .9rem; font-size: .9rem;
+         white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg-me { align-self: flex-end; background: var(--bs-primary); color: #fff; border-bottom-right-radius: .25rem; }
+  .msg-them { align-self: flex-start; background: var(--bs-secondary-bg); color: var(--bs-body-color);
+              border-bottom-left-radius: .25rem; }
+  .msg-meta { font-size: .7rem; opacity: .75; margin-top: .15rem; }
+  .chat-panel .pi-logo { width: 1.6rem; height: 1.6rem; font-size: 1.05rem; }
+</style>
+<div class="chat-widget">
+  <div id="chat-panel" class="card shadow chat-panel d-none">
+    <div class="card-header bg-primary text-white d-flex align-items-center">
+      <span class="pi-logo">π</span>
+      <div class="flex-grow-1">
+        <div class="fw-semibold">Pi-bank support</div>
+        <div class="small opacity-75">Every day 9:00–21:00</div>
+      </div>
+      <button type="button" id="chat-close" class="btn-close btn-close-white" title="Close"></button>
+    </div>
+    <div id="chat-body" class="card-body chat-body">
+      <div id="chat-empty" class="text-body-secondary small text-center my-auto">
+        Ask us anything about your accounts, transfers or loans.
+      </div>
+    </div>
+    <form id="chat-form" class="card-footer bg-body d-flex gap-2">
+      <input id="chat-text" class="form-control form-control-sm" maxlength="1000" placeholder="Type a message…" autocomplete="off">
+      <button class="btn btn-primary btn-sm" title="Send"><i class="bi bi-send"></i></button>
+    </form>
+  </div>
+  <button type="button" id="chat-open" class="btn btn-primary rounded-circle shadow chat-button" title="Chat with support">
+    <i class="bi bi-chat-dots-fill"></i><span id="chat-dot" class="chat-dot d-none"></span>
+  </button>
+</div>
+<script>
+(function () {
+  const LIST = "{% url 'support:messages' %}", SEND = "{% url 'support:send' %}", TOKEN = "{{ csrf_token }}";
+  const panel = document.getElementById("chat-panel"), body = document.getElementById("chat-body");
+  const dot = document.getElementById("chat-dot"), input = document.getElementById("chat-text");
+  let last = 0, open = false, busy = false, again = false, timer = null;
+
+  function add(m) {  // textContent, not innerHTML: a message can never run as code
+    document.getElementById("chat-empty")?.remove();
+    const box = document.createElement("div");
+    box.className = "msg " + (m.from_staff ? "msg-them" : "msg-me");
+    box.textContent = m.text;
+    const meta = document.createElement("div");
+    meta.className = "msg-meta";
+    meta.textContent = (m.from_staff ? m.author + " · " : "") + m.time;
+    box.appendChild(meta);
+    body.appendChild(box);
+    last = Math.max(last, m.id);
+  }
+
+  async function poll() {
+    if (busy) { again = true; return; }   // a check is running: run one more right after it
+    busy = true;
+    try {
+      const r = await fetch(LIST + "?after=" + last + (open ? "&read=1" : ""), {credentials: "same-origin"});
+      if (r.ok) {
+        const data = await r.json();
+        data.messages.forEach(add);
+        if (data.messages.length) body.scrollTop = body.scrollHeight;
+        dot.classList.toggle("d-none", open || data.unread === 0);
+      }
+    } catch (e) { /* offline for a moment: try again next time */ }
+    busy = false;
+    if (again) { again = false; poll(); }
+  }
+
+  // Every 3 s while the window is open, every 15 s while it is closed
+  function loop() { clearTimeout(timer); poll(); timer = setTimeout(loop, open ? 3000 : 15000); }
+
+  document.getElementById("chat-open").addEventListener("click", function () {
+    open = panel.classList.toggle("d-none") === false;
+    if (open) { loop(); input.focus(); }
+  });
+  document.getElementById("chat-close").addEventListener("click", function () {
+    open = false; panel.classList.add("d-none");
+  });
+  document.getElementById("chat-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    const form = new URLSearchParams({text: text, csrfmiddlewaretoken: TOKEN});
+    await fetch(SEND, {method: "POST", body: form, credentials: "same-origin"});
+    poll();
+  });
+  loop();
+})();
+</script>
