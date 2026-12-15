@@ -2,48 +2,64 @@
 {% load humanize %}
 {% block title %}My loans · Pi-bank{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">My loans</h1>
+<div class="page-head">
+  <div>
+    <h1>My loans</h1>
+    <div class="sub">Monthly payment is calculated by the PostgreSQL function <code>calc_monthly_payment()</code></div>
+  </div>
+</div>
 <div class="row g-4">
   <div class="col-lg-8">
     <div class="card">
       <div class="table-responsive">
-        <table class="table table-hover mb-0">
-          <thead><tr><th>#</th><th>Product</th><th class="text-end">Amount</th><th>Rate</th><th>Term</th><th class="text-end">Monthly payment</th><th>Status</th><th></th></tr></thead>
+        <table class="table table-hover table-stack">
+          <thead><tr><th>Loan</th><th class="text-end">Amount</th><th class="text-end">Monthly</th><th>Repaid</th><th>Status</th><th></th></tr></thead>
           <tbody>
           {% for l in loans %}
             <tr>
-              <td>{{ l.loan_id }}</td>
-              <td>{{ l.loan_type.type_name }}</td>
-              <td class="text-end">{{ l.amount|floatformat:0|intcomma }} ₸</td>
-              <td>{{ l.interest_rate }}%</td>
-              <td>{{ l.term_months }} mo</td>
-              <td class="text-end">{{ l.monthly_payment|floatformat:2|intcomma }} ₸</td>
-              <td><span class="badge {% if l.status == 'approved' %}bg-success{% elif l.status == 'pending' %}bg-warning text-dark{% elif l.status == 'rejected' %}bg-danger{% else %}bg-secondary{% endif %}">{{ l.status }}</span></td>
-              <td><a class="btn btn-sm btn-outline-primary" href="{% url 'client:loan_detail' l.loan_id %}">Schedule</a></td>
+              <td data-label="Loan"><span class="fw-semibold">{{ l.loan_type.type_name }}</span>
+                <span class="cell-sub">#{{ l.loan_id }} · {{ l.interest_rate }}% · {{ l.term_months }} months</span></td>
+              <td data-label="Amount" class="text-end fw-semibold">{{ l.amount|floatformat:0|intcomma }} ₸</td>
+              <td data-label="Monthly" class="text-end">{{ l.monthly_payment|floatformat:2|intcomma }} ₸</td>
+              <td data-label="Repaid">
+                {% if l.status == 'approved' or l.status == 'closed' %}
+                  <div class="repay">
+                    <div class="progress" role="progressbar" aria-label="Repaid" aria-valuenow="{% widthratio l.paid_count l.term_months 100 %}" aria-valuemin="0" aria-valuemax="100">
+                      <div class="progress-bar" style="width: {% widthratio l.paid_count l.term_months 100 %}%"></div>
+                    </div>
+                    <small>{{ l.paid_count }} of {{ l.term_months }} payments</small>
+                  </div>
+                {% else %}<span class="text-muted">—</span>{% endif %}
+              </td>
+              <td data-label="Status">{% include "_status.html" with s=l.status %}</td>
+              <td class="row-actions"><a class="btn btn-sm btn-ghost" href="{% url 'client:loan_detail' l.loan_id %}">Schedule <i class="bi bi-chevron-right"></i></a></td>
             </tr>
           {% empty %}
-            <tr><td colspan="8" class="empty-state">You have no loans. You can apply on the right.</td></tr>
+            <tr><td colspan="6" class="empty-state"><i class="bi bi-cash-stack"></i>You have no loans. You can apply using the form.</td></tr>
           {% endfor %}
           </tbody>
         </table>
       </div>
-      <div class="card-footer bg-body small text-muted">Monthly payment is calculated by the PostgreSQL function calc_monthly_payment().</div>
     </div>
   </div>
   <div class="col-lg-4">
-    <div class="card p-3">
-      <h2 class="h5">Apply for a loan</h2>
-      <form method="post" novalidate onsubmit="return confirm('Send this loan application?');">{% csrf_token %}
-        {% for field in form %}
-          <div class="mb-2">
-            <label class="form-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>
-            {{ field }}
-            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-          </div>
-        {% endfor %}
-        {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
-        <button class="btn btn-primary w-100 mt-2">Send application</button>
-      </form>
+    <div class="card">
+      <div class="card-header"><i class="bi bi-file-earmark-plus me-1"></i> Apply for a loan</div>
+      <div class="p-3">
+        <form method="post" novalidate onsubmit="return confirm('Send this loan application?');">{% csrf_token %}
+          {% for field in form %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+          {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+          <button class="btn btn-primary w-100">Send application</button>
+          <div class="form-text"><i class="bi bi-shield-check"></i> The trigger <code>check_loan</code> checks the product limits.</div>
+        </form>
+      </div>
     </div>
   </div>
 </div>

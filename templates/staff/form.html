@@ -2,29 +2,33 @@
 {% block title %}{{ title }} · Pi-bank Staff{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
-  <div class="col-lg-7">
-    <div class="card p-4">
-      <h1 class="h4 mb-3">{{ title }}</h1>
-      <form method="post" novalidate>{% csrf_token %}
-        <div class="row g-3">
-          {% for field in form %}
-            <div class="col-md-6">
-              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-              {{ field }}
-              {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-            </div>
-          {% endfor %}
-        </div>
-        {% for error in form.non_field_errors %}<div class="alert alert-danger mt-3">{{ error }}</div>{% endfor %}
-        <div class="mt-4 d-flex gap-2">
-          <button class="btn btn-primary">Save</button>
-          {% if back_arg %}
-            <a class="btn btn-outline-secondary" href="{% url back_url back_arg %}">Cancel</a>
-          {% else %}
-            <a class="btn btn-outline-secondary" href="{% url back_url %}">Cancel</a>
-          {% endif %}
-        </div>
-      </form>
+  <div class="col-lg-8 col-xl-7">
+    {% if back_arg %}<a class="back-link" href="{% url back_url back_arg %}">{% else %}<a class="back-link" href="{% url back_url %}">{% endif %}<i class="bi bi-arrow-left"></i> Back</a>
+    <div class="card">
+      <div class="card-header"><h1 class="h5 mb-0">{{ title }}</h1></div>
+      <div class="p-4">
+        <form method="post" novalidate>{% csrf_token %}
+          <div class="row g-3">
+            {% for field in form %}
+              <div class="col-md-6">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+                {{ field }}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                {% for error in field.errors %}<div class="text-danger small mt-1"><i class="bi bi-exclamation-circle"></i> {{ error }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+          {% for error in form.non_field_errors %}<div class="alert alert-danger mt-3">{{ error }}</div>{% endfor %}
+          <div class="mt-4 pt-3 border-top d-flex gap-2 justify-content-end">
+            {% if back_arg %}
+              <a class="btn btn-ghost" href="{% url back_url back_arg %}">Cancel</a>
+            {% else %}
+              <a class="btn btn-ghost" href="{% url back_url %}">Cancel</a>
+            {% endif %}
+            <button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 </div>

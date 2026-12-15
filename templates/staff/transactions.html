@@ -2,36 +2,42 @@
 {% load humanize %}
 {% block title %}Transactions · Pi-bank Staff{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">All transactions</h1>
-<form class="card p-3 mb-3" method="get">
+<div class="page-head">
+  <div>
+    <h1>Transactions</h1>
+    <div class="sub">{{ totals.n|intcomma }} operation{{ totals.n|pluralize }} · total {{ totals.volume|default:0|floatformat:2|intcomma }}</div>
+  </div>
+</div>
+
+<form class="filter-card" method="get">
   <div class="row g-2 align-items-end">
-    <div class="col-md-3"><label class="form-label small">Account number</label>{{ form.account }}</div>
-    <div class="col-md-2"><label class="form-label small">Type</label>{{ form.type }}</div>
-    <div class="col-md-2"><label class="form-label small">Status</label>{{ form.status }}</div>
-    <div class="col-md-2"><label class="form-label small">From</label>{{ form.date_from }}</div>
-    <div class="col-md-2"><label class="form-label small">To</label>{{ form.date_to }}</div>
-    <div class="col-md-1"><button class="btn btn-primary w-100">Go</button></div>
+    <div class="col-12 col-xl"><label class="form-label">Account number</label>{{ form.account }}</div>
+    <div class="col-6 col-lg"><label class="form-label">Type</label>{{ form.type }}</div>
+    <div class="col-6 col-lg"><label class="form-label">Status</label>{{ form.status }}</div>
+    <div class="col-6 col-lg"><label class="form-label">From</label>{{ form.date_from }}</div>
+    <div class="col-6 col-lg"><label class="form-label">To</label>{{ form.date_to }}</div>
+    <div class="col-12 col-lg-auto"><button class="btn btn-primary w-100"><i class="bi bi-funnel"></i> Filter</button></div>
   </div>
 </form>
-<p class="text-muted">Found {{ totals.n|intcomma }} operations, total {{ totals.volume|default:0|floatformat:2|intcomma }}.</p>
-<div class="card">
+
+<div class="card table-card">
   <div class="table-responsive">
-    <table class="table table-sm table-hover mb-0">
-      <thead><tr><th>#</th><th>Date</th><th>Type</th><th>From</th><th>To</th><th>Employee</th><th>Status</th><th class="text-end">Amount</th></tr></thead>
+    <table class="table table-sm table-hover table-stack">
+      <thead><tr><th class="col-opt">#</th><th>Date</th><th>Type</th><th>From</th><th>To</th><th class="col-opt">Employee</th><th>Status</th><th class="text-end">Amount</th></tr></thead>
       <tbody>
       {% for t in page %}
         <tr>
-          <td>{{ t.transaction_id }}</td>
-          <td>{{ t.created_at|date:"d.m.Y H:i" }}</td>
-          <td>{{ t.transaction_type }}</td>
-          <td class="small">{% if t.from_account %}<a href="{% url 'staff:account_detail' t.from_account_id %}">{{ t.from_account.account_number }}</a>{% else %}—{% endif %}</td>
-          <td class="small">{% if t.to_account %}<a href="{% url 'staff:account_detail' t.to_account_id %}">{{ t.to_account.account_number }}</a>{% else %}—{% endif %}</td>
-          <td class="small">{{ t.employee|default:"" }}</td>
-          <td><span class="badge {% if t.status == 'completed' %}bg-success{% elif t.status == 'pending' %}bg-warning text-dark{% else %}bg-danger{% endif %}">{{ t.status }}</span></td>
-          <td class="text-end">{{ t.amount|floatformat:2|intcomma }}</td>
+          <td data-label="#" class="text-muted col-opt">{{ t.transaction_id }}</td>
+          <td data-label="Date" class="text-nowrap">{{ t.created_at|date:"d M Y" }}<span class="cell-sub">{{ t.created_at|date:"H:i" }}</span></td>
+          <td data-label="Type">{% include "_txtype.html" with t=t.transaction_type %}</td>
+          <td data-label="From">{% if t.from_account %}<a href="{% url 'staff:account_detail' t.from_account_id %}"><code class="acc">{{ t.from_account.account_number }}</code></a>{% else %}<span class="text-muted">Cash</span>{% endif %}</td>
+          <td data-label="To">{% if t.to_account %}<a href="{% url 'staff:account_detail' t.to_account_id %}"><code class="acc">{{ t.to_account.account_number }}</code></a>{% else %}<span class="text-muted">Cash</span>{% endif %}</td>
+          <td data-label="Employee" class="small text-muted col-opt">{{ t.employee|default:"—" }}</td>
+          <td data-label="Status">{% include "_status.html" with s=t.status %}</td>
+          <td data-label="Amount" class="text-end fw-semibold">{{ t.amount|floatformat:2|intcomma }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="8" class="empty-state">No transactions match the filter.</td></tr>
+        <tr><td colspan="8" class="empty-state"><i class="bi bi-arrow-left-right"></i>No transactions match the filter.</td></tr>
       {% endfor %}
       </tbody>
     </table>

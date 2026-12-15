@@ -2,21 +2,29 @@
 {% block title %}Transfer · Pi-bank{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
-  <div class="col-lg-6">
-    <div class="card p-4">
-      <h1 class="h4 mb-3">Money transfer</h1>
-      <form method="post" action="{% url 'client:transfer' %}" novalidate>{% csrf_token %}
-        {% for field in form %}
-          <div class="mb-3">
-            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-            {{ field }}
-            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-          </div>
-        {% endfor %}
-        {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
-        <button class="btn btn-primary w-100">Continue</button>
-      </form>
+  <div class="col-lg-7 col-xl-6">
+    <div class="stepper" aria-label="Transfer steps">
+      <div class="step now"><span class="dot">1</span> Details</div><span class="line"></span>
+      <div class="step"><span class="dot">2</span> Confirm</div><span class="line"></span>
+      <div class="step"><span class="dot">3</span> Done</div>
+    </div>
+    <div class="card">
+      <div class="card-header d-flex align-items-center gap-2"><span class="kpi-icon"><i class="bi bi-send"></i></span><h1 class="h5 mb-0">Money transfer</h1></div>
+      <div class="p-4">
+        <form method="post" action="{% url 'client:transfer' %}" novalidate>{% csrf_token %}
+          {% for field in form %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% for error in field.errors %}<div class="text-danger small mt-1"><i class="bi bi-exclamation-circle"></i> {{ error }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+          {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+          <button class="btn btn-primary w-100 py-2">Continue <i class="bi bi-arrow-right"></i></button>
+          <div class="form-text text-center mt-2"><i class="bi bi-shield-lock"></i> You will check everything on the next step before the money moves.</div>
+        </form>
+      </div>
     </div>
   </div>
 </div>

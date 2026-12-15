@@ -1,24 +1,28 @@
 {% extends "base.html" %}
 {% block title %}Register · Pi-bank{% endblock %}
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-lg-8">
-    <div class="card p-4">
-      <h1 class="h4 mb-1">Become a customer</h1>
-      <p class="text-muted">We open a current account in KZT for you right away.</p>
+<div class="auth-wrap">
+  <div class="auth-card wide mx-auto" style="max-width: 1100px;">
+    {% include "_auth_brand.html" with headline="Open an account in two minutes." %}
+    <div class="auth-form">
+      <h1 class="mb-1">Become a customer</h1>
+      <p class="text-muted mb-4">We open a current account in KZT for you right away.</p>
       <form method="post" novalidate>{% csrf_token %}
         <div class="row g-3">
           {% for field in form %}
             <div class="col-md-6">
               <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
               {{ field }}
-              {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% for error in field.errors %}<div class="text-danger small mt-1"><i class="bi bi-exclamation-circle"></i> {{ error }}</div>{% endfor %}
             </div>
           {% endfor %}
         </div>
         {% for error in form.non_field_errors %}<div class="alert alert-danger mt-3">{{ error }}</div>{% endfor %}
-        <button class="btn btn-primary mt-4">Register</button>
-        <a class="btn btn-link mt-4" href="{% url 'login' %}">I already have a login</a>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4">
+          <a class="fw-semibold" href="{% url 'login' %}">I already have a login</a>
+          <button class="btn btn-primary btn-lg px-4">Create account</button>
+        </div>
       </form>
     </div>
   </div>

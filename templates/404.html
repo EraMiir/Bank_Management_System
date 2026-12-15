@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Not found · Pi-bank{% endblock %}
 {% block content %}
-<div class="card p-5 text-center">
-  <h1 class="h3">404: page not found</h1>
-  <p class="text-muted">The page or record you are looking for does not exist.</p>
-  <a class="btn btn-primary" href="{% url 'home' %}">Back to my page</a>
+<div class="card error-page">
+  <div><span class="err-ico" style="background: var(--pi-brand-soft); color: var(--pi-brand);"><i class="bi bi-compass"></i></span></div>
+  <div class="code">404</div>
+  <h1 class="h4 mt-2">Page not found</h1>
+  <p class="text-muted">The page or record you're looking for doesn't exist.</p>
+  <a class="btn btn-primary" href="{% url 'home' %}"><i class="bi bi-house"></i> Back to my page</a>
 </div>
 {% endblock %}

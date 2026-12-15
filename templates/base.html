@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="en" data-bs-theme="light">
 <head>
   <meta charset="utf-8">
@@ -13,98 +13,108 @@
       document.documentElement.setAttribute("data-bs-theme", saved || (dark ? "dark" : "light"));
     })();
   </script>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <style>
-    body { background: #f5f6f8; }
-    [data-bs-theme="dark"] body { background: #121417; }
-    .navbar-brand { font-weight: 700; letter-spacing: .3px; display: inline-flex; align-items: center; }
-    .pi-logo {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 1.9rem; height: 1.9rem; margin-right: .5rem; border-radius: 50%;
-      background: #fff; color: #0d6efd; font: 700 1.3rem/1 Georgia, "Times New Roman", serif;
-    }
-    .card { border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-    [data-bs-theme="dark"] .card { box-shadow: 0 0 0 1px rgba(255,255,255,.06); }
-    .kpi-value { font-size: 1.6rem; font-weight: 700; }
-    .kpi-label { color: var(--bs-secondary-color); font-size: .85rem; text-transform: uppercase; letter-spacing: .4px; }
-    .table td, .table th { vertical-align: middle; }
-    .amount-in { color: #198754; font-weight: 600; }
-    .amount-out { color: #dc3545; font-weight: 600; }
-    [data-bs-theme="dark"] .amount-in { color: #4fd18b; }
-    [data-bs-theme="dark"] .amount-out { color: #ff6b6b; }
-    .empty-state { color: var(--bs-secondary-color); text-align: center; padding: 2rem 1rem; }
-    pre.sql { background: #1e1e1e; color: #e6e6e6; padding: .75rem; border-radius: .4rem; font-size: .78rem; white-space: pre-wrap; }
-    [data-bs-theme="dark"] .table-light { --bs-table-bg: var(--bs-tertiary-bg); --bs-table-color: var(--bs-body-color);
-                                          --bs-table-border-color: var(--bs-border-color); }
-  </style>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233557e0'/><text x='16' y='23' font-family='Georgia,serif' font-size='21' font-weight='700' fill='white' text-anchor='middle'>π</text></svg>">
+  {# All libraries are saved in static/vendor, so the site also works without internet #}
+  <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
+  {# ?v= makes the browser load the new file after a design change: raise the number when pibank.css changes #}
+  <link href="{% static 'css/pibank.css' %}?v=8" rel="stylesheet">
   {% block head %}{% endblock %}
 </head>
-<body>
-<nav class="navbar navbar-expand-lg navbar-dark {% if bank_user.is_admin %}bg-dark border-bottom border-secondary-subtle{% else %}bg-primary{% endif %} mb-4">
-  <div class="container">
-    <a class="navbar-brand" href="{% url 'home' %}"><span class="pi-logo">π</span>Pi-bank</a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
-    <div class="collapse navbar-collapse" id="nav">
-      <ul class="navbar-nav me-auto">
-        {% if bank_user.is_client %}
-          <li class="nav-item"><a class="nav-link" href="{% url 'client:home' %}">My accounts</a></li>
-          <li class="nav-item"><a class="nav-link" href="{% url 'client:transfer' %}">Transfer</a></li>
-          <li class="nav-item"><a class="nav-link" href="{% url 'client:loans' %}">Loans</a></li>
-          <li class="nav-item"><a class="nav-link" href="{% url 'client:profile' %}">Profile</a></li>
-        {% elif bank_user.is_admin %}
-          <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:index' %}">Dashboard</a></li>
-          <li class="nav-item"><a class="nav-link" href="{% url 'staff:customers' %}">Customers</a></li>
-          <li class="nav-item"><a class="nav-link" href="{% url 'staff:accounts' %}">Accounts</a></li>
-          <li class="nav-item"><a class="nav-link" href="{% url 'staff:transactions' %}">Transactions</a></li>
-          <li class="nav-item"><a class="nav-link" href="{% url 'staff:loans' %}">Loans</a></li>
-          <li class="nav-item">
-            <a class="nav-link" href="{% url 'support:inbox' %}">Support
-              {% if support_unread %}<span class="badge rounded-pill bg-danger">{{ support_unread }}</span>{% endif %}</a>
-          </li>
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Reference data</a>
-            <ul class="dropdown-menu">
-              <li><a class="dropdown-item" href="{% url 'staff:crud_list' 'branches' %}">Branches</a></li>
-              <li><a class="dropdown-item" href="{% url 'staff:crud_list' 'account-types' %}">Account types</a></li>
-              <li><a class="dropdown-item" href="{% url 'staff:crud_list' 'loan-types' %}">Loan products</a></li>
-            </ul>
-          </li>
-        {% endif %}
-      </ul>
-      <button type="button" id="theme-toggle" class="btn btn-outline-light btn-sm me-3" title="Dark / light theme">
+{% with ns=request.resolver_match.namespace url=request.resolver_match.url_name slug=request.resolver_match.kwargs.slug %}
+<body class="{% if bank_user.is_admin %}layout-admin{% else %}layout-client{% endif %}">
+
+{% if bank_user.is_admin %}
+{# ===================== Admin: sidebar + top bar ===================== #}
+<aside class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="sidebar" aria-label="Main menu">
+  <div class="offcanvas-body">
+    <a class="sidebar-brand" href="{% url 'home' %}">
+      <span class="pi-logo">π</span>
+      <span><span class="brand-name">Pi-bank</span><small>Admin Panel</small></span>
+    </a>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Overview</div>
+      <a class="sidebar-link {% if ns == 'dashboard' %}active{% endif %}" href="{% url 'dashboard:index' %}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+
+      <div class="sidebar-section">Banking</div>
+      <a class="sidebar-link {% if ns == 'staff' and 'customer' in url %}active{% endif %}" href="{% url 'staff:customers' %}"><i class="bi bi-people"></i> Customers</a>
+      <a class="sidebar-link {% if ns == 'staff' and 'account' in url %}active{% endif %}" href="{% url 'staff:accounts' %}"><i class="bi bi-wallet2"></i> Accounts</a>
+      <a class="sidebar-link {% if ns == 'staff' and url == 'transactions' %}active{% endif %}" href="{% url 'staff:transactions' %}"><i class="bi bi-arrow-left-right"></i> Transactions</a>
+      <a class="sidebar-link {% if ns == 'staff' and 'loan' in url %}active{% endif %}" href="{% url 'staff:loans' %}"><i class="bi bi-cash-stack"></i> Loans
+        {% if loans_pending %}<span class="count is-warning" title="Waiting for a decision">{{ loans_pending }}</span>{% endif %}</a>
+
+      <div class="sidebar-section">Service</div>
+      <a class="sidebar-link {% if ns == 'support' %}active{% endif %}" href="{% url 'support:inbox' %}"><i class="bi bi-chat-dots"></i> Support
+        {% if support_unread %}<span class="count" title="Unread messages">{{ support_unread }}</span>{% endif %}</a>
+
+      <div class="sidebar-section">Reference data</div>
+      <a class="sidebar-link {% if slug == 'branches' %}active{% endif %}" href="{% url 'staff:crud_list' 'branches' %}"><i class="bi bi-building"></i> Branches</a>
+      <a class="sidebar-link {% if slug == 'account-types' %}active{% endif %}" href="{% url 'staff:crud_list' 'account-types' %}"><i class="bi bi-collection"></i> Account types</a>
+      <a class="sidebar-link {% if slug == 'loan-types' %}active{% endif %}" href="{% url 'staff:crud_list' 'loan-types' %}"><i class="bi bi-box-seam"></i> Loan products</a>
+    </nav>
+    <div class="sidebar-foot"><i class="bi bi-database"></i> PostgreSQL · bank_db</div>
+  </div>
+</aside>
+
+<div class="app-main">
+  <header class="app-topbar">
+    <button class="icon-btn d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-label="Open menu">
+      <i class="bi bi-list"></i>
+    </button>
+    <span class="d-lg-none brand-name">Pi-bank</span>
+    <div class="ms-auto d-flex align-items-center gap-2">
+      <button type="button" id="theme-toggle" class="icon-btn" title="Dark / light theme" aria-label="Dark / light theme">
         <i class="bi bi-moon-stars"></i>
       </button>
-      {% if user.is_authenticated %}
-        <span class="navbar-text text-white me-3">
-          <i class="bi bi-person-circle"></i> {{ user.get_full_name|default:user.username }}
-          {% if bank_user %}<span class="badge bg-light text-dark ms-1">{{ bank_user.role }}</span>{% endif %}
-        </span>
-        <form method="post" action="{% url 'logout' %}" class="d-inline">{% csrf_token %}
-          <button class="btn btn-outline-light btn-sm">Log out</button>
-        </form>
+      {% include "_user_menu.html" %}
+    </div>
+  </header>
+  <main class="app-content">
+
+{% else %}
+{# ===================== Client and guest: clean top bar ===================== #}
+<nav class="navbar navbar-expand-lg client-nav mb-4">
+  <div class="container">
+    <a class="navbar-brand" href="{% url 'home' %}"><span class="pi-logo">π</span><span class="brand-name">Pi-bank</span></a>
+    <div class="d-flex align-items-center gap-2 order-lg-last">
+      <button type="button" id="theme-toggle" class="icon-btn" title="Dark / light theme" aria-label="Dark / light theme">
+        <i class="bi bi-moon-stars"></i>
+      </button>
+      {% if user.is_authenticated %}{% include "_user_menu.html" %}{% endif %}
+      {% if bank_user.is_client %}
+        <button class="icon-btn d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-label="Open menu"><i class="bi bi-list"></i></button>
       {% endif %}
     </div>
+    {% if bank_user.is_client %}
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav mx-lg-auto gap-lg-1">
+        <li class="nav-item"><a class="nav-link {% if ns == 'client' and url == 'home' or url == 'account_detail' %}active{% endif %}" href="{% url 'client:home' %}"><i class="bi bi-wallet2"></i> My accounts</a></li>
+        <li class="nav-item"><a class="nav-link {% if ns == 'client' and 'transfer' in url %}active{% endif %}" href="{% url 'client:transfer' %}"><i class="bi bi-send"></i> Transfer</a></li>
+        <li class="nav-item"><a class="nav-link {% if ns == 'client' and 'loan' in url %}active{% endif %}" href="{% url 'client:loans' %}"><i class="bi bi-cash-stack"></i> Loans</a></li>
+        <li class="nav-item"><a class="nav-link {% if ns == 'client' and url == 'profile' %}active{% endif %}" href="{% url 'client:profile' %}"><i class="bi bi-person"></i> Profile</a></li>
+      </ul>
+    </div>
+    {% endif %}
   </div>
 </nav>
 
 <main class="container pb-5">
-  {% for message in messages %}
-    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show">
-      {{ message }}
-      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-  {% endfor %}
+{% endif %}
+
+  {# The page itself: the same block for both layouts #}
+  {% include "_messages.html" %}
   {% block content %}{% endblock %}
 </main>
+{% if bank_user.is_admin %}</div>{# closes .app-main #}{% endif %}
 
 {% if bank_user.is_client %}{% include "support/widget.html" %}{% endif %}
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 <script>
   // Dark / light theme switch. The choice is kept in this browser (localStorage).
   (function () {
     var root = document.documentElement, button = document.getElementById("theme-toggle");
+    if (!button) return;
     function paint() {
       var dark = root.getAttribute("data-bs-theme") === "dark";
       button.innerHTML = dark ? '<i class="bi bi-sun"></i>' : '<i class="bi bi-moon-stars"></i>';
@@ -121,4 +131,5 @@
 </script>
 {% block scripts %}{% endblock %}
 </body>
+{% endwith %}
 </html>

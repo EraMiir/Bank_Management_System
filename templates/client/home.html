@@ -2,97 +2,102 @@
 {% load humanize %}
 {% block title %}My accounts · Pi-bank{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <div>
-    <h1 class="h3 mb-0">Hello, {{ customer.first_name }}!</h1>
-    <span class="text-muted">{{ customer.branch.branch_name }}</span>
-  </div>
-  <a class="btn btn-primary" href="{% url 'client:transfer' %}"><i class="bi bi-arrow-left-right"></i> New transfer</a>
-</div>
+<div class="row g-4">
+  <div class="col-lg-8">
+    {# ---------- Balance and quick actions ---------- #}
+    <div class="balance-hero mb-4">
+      <div class="d-flex justify-content-between align-items-start position-relative" style="z-index: 1;">
+        <div>
+          <div class="label">Hello, {{ customer.first_name }} · total in KZT</div>
+          <div class="amount">{{ total_kzt|floatformat:2|intcomma }} ₸</div>
+          <div class="meta">{{ accounts|length }} account{{ accounts|length|pluralize }} · {{ customer.branch.branch_name }} ·
+            calculated by <code style="color: inherit;">get_customer_total_balance()</code></div>
+        </div>
+      </div>
+      <div class="quick-actions">
+        <a href="{% url 'client:transfer' %}"><i class="bi bi-send"></i>Transfer</a>
+        <a href="{% url 'client:loans' %}"><i class="bi bi-cash-stack"></i>Loans</a>
+        <a href="{% if accounts %}{% url 'client:account_detail' accounts.0.account_id %}{% else %}#{% endif %}"><i class="bi bi-clock-history"></i>History</a>
+        <a href="#" onclick="document.getElementById('chat-open').click(); return false;"><i class="bi bi-chat-dots"></i>Support</a>
+      </div>
+    </div>
 
-<div class="row g-3 mb-4">
-  <div class="col-md-4">
-    <div class="card p-3">
-      <div class="kpi-label">Total in KZT (active accounts)</div>
-      <div class="kpi-value">{{ total_kzt|floatformat:2|intcomma }} ₸</div>
-      <div class="small text-muted">calculated by get_customer_total_balance()</div>
+    {# ---------- Accounts as cards ---------- #}
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h6 mb-0">My accounts</h2>
     </div>
-  </div>
-  <div class="col-md-4">
-    <div class="card p-3">
-      <div class="kpi-label">Accounts</div>
-      <div class="kpi-value">{{ accounts|length }}</div>
-    </div>
-  </div>
-  <div class="col-md-4">
-    <div class="card p-3">
-      <div class="kpi-label">Cards</div>
-      <div class="kpi-value">{{ cards|length }}</div>
-    </div>
-  </div>
-</div>
-
-<div class="card mb-4">
-  <div class="card-header bg-body fw-semibold">My accounts</div>
-  <div class="table-responsive">
-    <table class="table table-hover mb-0">
-      <thead><tr><th>Account number</th><th>Type</th><th>Branch</th><th class="text-end">Balance</th><th>Status</th><th></th></tr></thead>
-      <tbody>
+    <div class="row g-3 mb-4">
       {% for a in accounts %}
-        <tr>
-          <td><code>{{ a.account_number }}</code></td>
-          <td>{{ a.account_type.type_name }}</td>
-          <td>{{ a.branch.city }}</td>
-          <td class="text-end fw-semibold">{{ a.balance|floatformat:2|intcomma }} {{ a.currency }}</td>
-          <td><span class="badge {% if a.status == 'active' %}bg-success{% elif a.status == 'frozen' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ a.status }}</span></td>
-          <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'client:account_detail' a.account_id %}">History</a></td>
-        </tr>
+        <div class="col-sm-6">
+          <a class="acc-card {% if a.status != 'active' %}is-off{% endif %}" href="{% url 'client:account_detail' a.account_id %}">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <div class="type"><span class="kpi-icon" style="width:1.9rem;height:1.9rem;font-size:.95rem;"><i class="bi {% if 'Saving' in a.account_type.type_name or 'Deposit' in a.account_type.type_name %}bi-piggy-bank{% else %}bi-wallet2{% endif %}"></i></span>{{ a.account_type.type_name }}</div>
+                <div class="num mt-1">{{ a.account_number }}</div>
+              </div>
+              {% include "_status.html" with s=a.status %}
+            </div>
+            <div class="bal">{{ a.balance|floatformat:2|intcomma }} <span class="fs-6 text-muted fw-semibold">{{ a.currency }}</span></div>
+            <div class="small text-muted d-flex justify-content-between"><span>{{ a.branch.city }}</span><span>History <i class="bi bi-arrow-right"></i></span></div>
+          </a>
+        </div>
       {% empty %}
-        <tr><td colspan="6" class="empty-state">You have no accounts yet.</td></tr>
+        <div class="col-12"><div class="card empty-state"><i class="bi bi-wallet2"></i>You have no accounts yet.</div></div>
       {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
+    </div>
 
-<div class="row g-3">
-  <div class="col-lg-7">
-    <div class="card h-100">
-      <div class="card-header bg-body fw-semibold">Last operations</div>
-      <ul class="list-group list-group-flush">
+    {# ---------- Recent operations ---------- #}
+    <div class="card">
+      <div class="card-header">Recent operations</div>
+      <ul class="tx-list">
         {% for t in recent %}
-          <li class="list-group-item d-flex justify-content-between">
-            <span>
-              <span class="badge bg-body-secondary text-body-emphasis">{{ t.transaction_type }}</span>
-              {{ t.description|default:"" }}
-              <div class="small text-muted">{{ t.created_at|date:"d M Y H:i" }} · {{ t.status }}</div>
-            </span>
-            {% if t.to_account_id in own_ids %}
-              <span class="amount-in">+{{ t.amount|floatformat:2|intcomma }}</span>
-            {% else %}
-              <span class="amount-out">−{{ t.amount|floatformat:2|intcomma }}</span>
-            {% endif %}
+          {% if t.to_account_id in own_ids %}
+          <li>
+            <span class="tx-ico ico-in"><i class="bi {% if t.transaction_type == 'deposit' %}bi-arrow-down-left{% else %}bi-arrow-left-right{% endif %}"></i></span>
+            <div class="tx-main">
+              <div class="tx-title">{{ t.description|default:t.get_transaction_type_display }}</div>
+              <div class="tx-sub">{{ t.created_at|date:"d M Y, H:i" }} · {{ t.transaction_type }}{% if t.status != 'completed' %} · {{ t.status }}{% endif %}</div>
+            </div>
+            <span class="tx-amt amount-in">+{{ t.amount|floatformat:2|intcomma }}</span>
           </li>
+          {% else %}
+          <li>
+            <span class="tx-ico ico-out"><i class="bi {% if t.transaction_type == 'withdrawal' %}bi-arrow-up-right{% else %}bi-arrow-left-right{% endif %}"></i></span>
+            <div class="tx-main">
+              <div class="tx-title">{{ t.description|default:t.get_transaction_type_display }}</div>
+              <div class="tx-sub">{{ t.created_at|date:"d M Y, H:i" }} · {{ t.transaction_type }}{% if t.status != 'completed' %} · {{ t.status }}{% endif %}</div>
+            </div>
+            <span class="tx-amt amount-out">−{{ t.amount|floatformat:2|intcomma }}</span>
+          </li>
+          {% endif %}
         {% empty %}
-          <li class="list-group-item empty-state">No operations yet.</li>
+          <li class="empty-state d-block"><i class="bi bi-clock-history"></i>No operations yet.</li>
         {% endfor %}
       </ul>
     </div>
   </div>
-  <div class="col-lg-5">
-    <div class="card h-100">
-      <div class="card-header bg-body fw-semibold">My cards</div>
-      <ul class="list-group list-group-flush">
-        {% for c in cards %}
-          <li class="list-group-item d-flex justify-content-between">
-            <span><i class="bi bi-credit-card"></i> <code>{{ c.masked_number }}</code>
-              <span class="small text-muted">{{ c.card_type }} · till {{ c.expiry_date|date:"m/Y" }}</span></span>
-            <span class="badge {% if c.status == 'active' %}bg-success{% else %}bg-secondary{% endif %}">{{ c.status }}</span>
-          </li>
-        {% empty %}
-          <li class="list-group-item empty-state">No cards.</li>
-        {% endfor %}
-      </ul>
+
+  {# ---------- Bank cards ---------- #}
+  <div class="col-lg-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h6 mb-0">My cards</h2><span class="small text-muted">{{ cards|length }}</span>
+    </div>
+    <div class="d-grid gap-3">
+      {% for c in cards %}
+        <div class="plastic {% if c.card_type == 'credit' %}credit{% endif %} {% if c.status != 'active' %}blocked{% endif %}">
+          <div class="d-flex justify-content-between align-items-start">
+            <span class="chip"></span>
+            <span class="fw-bold" style="font-family: Georgia, serif; font-size: 1.2rem;">π</span>
+          </div>
+          <div class="pan">{{ c.masked_number }}</div>
+          <div class="row-b">
+            <span class="text-uppercase">{{ c.card_type }}{% if c.status != 'active' %} · {{ c.status }}{% endif %}</span>
+            <span>till {{ c.expiry_date|date:"m/y" }}</span>
+          </div>
+        </div>
+      {% empty %}
+        <div class="card empty-state"><i class="bi bi-credit-card"></i>No cards yet.</div>
+      {% endfor %}
     </div>
   </div>
 </div>

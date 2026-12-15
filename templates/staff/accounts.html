@@ -2,36 +2,43 @@
 {% load humanize %}
 {% block title %}Accounts · Pi-bank Staff{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h3 mb-0">Accounts</h1>
+<div class="page-head">
+  <div>
+    <h1>Accounts</h1>
+    <div class="sub">{{ page.paginator.count|intcomma }} account{{ page.paginator.count|pluralize }}</div>
+  </div>
   <a class="btn btn-primary" href="{% url 'staff:account_open' %}"><i class="bi bi-plus-lg"></i> Open account</a>
 </div>
-<form class="card p-3 mb-3" method="get">
-  <div class="row g-2">
-    <div class="col-md-3">{{ form.q }}</div>
-    <div class="col-md-2">{{ form.status }}</div>
-    <div class="col-md-2">{{ form.account_type }}</div>
-    <div class="col-md-3">{{ form.branch }}</div>
-    <div class="col-md-2 d-flex gap-2"><button class="btn btn-primary w-100">Filter</button>
-      <a class="btn btn-outline-secondary" href="{% url 'staff:accounts' %}">Reset</a></div>
+
+<form class="filter-card" method="get">
+  <div class="row g-2 align-items-center">
+    <div class="col-12 col-xl"><div class="search-input"><i class="bi bi-search"></i>{{ form.q }}</div></div>
+    <div class="col-6 col-md">{{ form.status }}</div>
+    <div class="col-6 col-md">{{ form.account_type }}</div>
+    <div class="col-12 col-md">{{ form.branch }}</div>
+    <div class="col-12 col-md-auto d-flex gap-2">
+      <button class="btn btn-primary flex-fill">Filter</button>
+      <a class="btn btn-ghost" href="{% url 'staff:accounts' %}" title="Reset"><i class="bi bi-x-lg"></i></a>
+    </div>
   </div>
 </form>
-<div class="card">
+
+<div class="card table-card">
   <div class="table-responsive">
-    <table class="table table-hover mb-0">
+    <table class="table table-hover table-stack">
       <thead><tr><th>Number</th><th>Customer</th><th>Type</th><th>Branch</th><th class="text-end">Balance</th><th>Status</th></tr></thead>
       <tbody>
       {% for a in page %}
         <tr>
-          <td><a href="{% url 'staff:account_detail' a.pk %}"><code>{{ a.account_number }}</code></a></td>
-          <td><a href="{% url 'staff:customer_detail' a.customer_id %}">{{ a.customer }}</a></td>
-          <td>{{ a.account_type.type_name }}</td>
-          <td>{{ a.branch.city }}</td>
-          <td class="text-end">{{ a.balance|floatformat:2|intcomma }} {{ a.currency }}</td>
-          <td><span class="badge {% if a.status == 'active' %}bg-success{% elif a.status == 'frozen' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ a.status }}</span></td>
+          <td data-label="Number"><a href="{% url 'staff:account_detail' a.pk %}"><code class="acc">{{ a.account_number }}</code></a></td>
+          <td data-label="Customer"><a class="fw-semibold" href="{% url 'staff:customer_detail' a.customer_id %}">{{ a.customer }}</a></td>
+          <td data-label="Type">{{ a.account_type.type_name }}</td>
+          <td data-label="Branch" class="text-muted">{{ a.branch.city }}</td>
+          <td data-label="Balance" class="text-end fw-semibold">{{ a.balance|floatformat:2|intcomma }} <span class="text-muted fw-normal small">{{ a.currency }}</span></td>
+          <td data-label="Status">{% include "_status.html" with s=a.status %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="empty-state">No accounts match the filter.</td></tr>
+        <tr><td colspan="6" class="empty-state"><i class="bi bi-wallet2"></i>No accounts match the filter.</td></tr>
       {% endfor %}
       </tbody>
     </table>

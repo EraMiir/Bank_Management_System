@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import DatabaseError, connection, transaction as db_tx
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.db.models.expressions import RawSQL
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -139,6 +139,8 @@ def loans(request):
                 # PostgreSQL function calc_monthly_payment from file 04
                 .annotate(monthly_payment=RawSQL(
                     "calc_monthly_payment(loans.amount, loans.interest_rate, loans.term_months)", []))
+                # Repayment progress bar: payments made (on time or late) out of term_months
+                .annotate(paid_count=Count("payments", filter=Q(payments__payment_date__isnull=False)))
                 .prefetch_related("payments"))
     form = LoanApplicationForm(customer, request.POST or None)
     if request.method == "POST" and form.is_valid():

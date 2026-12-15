@@ -2,47 +2,54 @@
 {% load humanize %}
 {% block title %}Loans · Pi-bank Staff{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">Loan applications</h1>
-<ul class="nav nav-pills mb-3">
+<div class="page-head">
+  <div>
+    <h1>Loan applications</h1>
+    <div class="sub">Approve or reject applications; approved money is paid by PostgreSQL in one transaction</div>
+  </div>
+</div>
+
+<nav class="seg-tabs" aria-label="Loan status">
   {% for code, label in statuses %}
-    <li class="nav-item"><a class="nav-link {% if status == code %}active{% endif %}" href="?status={{ code }}">
-      {{ label }} <span class="badge bg-body-secondary text-body-emphasis">{% for k, v in counts.items %}{% if k == code %}{{ v }}{% endif %}{% endfor %}</span></a></li>
+    <a class="{% if status == code %}active{% endif %}" href="?status={{ code }}">{{ label }}
+      <span class="n">{% for k, v in counts.items %}{% if k == code %}{{ v }}{% endif %}{% endfor %}</span></a>
   {% endfor %}
-  <li class="nav-item"><a class="nav-link {% if status == 'all' %}active{% endif %}" href="?status=all">All</a></li>
-</ul>
-<div class="card">
+  <a class="{% if status == 'all' %}active{% endif %}" href="?status=all">All</a>
+</nav>
+
+<div class="card table-card">
   <div class="table-responsive">
-    <table class="table table-hover mb-0">
-      <thead><tr><th>#</th><th>Date</th><th>Customer</th><th>Product</th><th class="text-end">Amount</th><th>Rate</th><th>Term</th><th>Status</th><th>Decided by</th><th></th></tr></thead>
+    <table class="table table-hover table-stack">
+      <thead><tr><th class="col-opt">#</th><th>Date</th><th>Customer</th><th>Product</th><th class="text-end">Amount</th><th class="text-end col-opt">Rate</th><th class="text-end">Term</th><th>Status</th><th class="col-opt">Decided by</th><th></th></tr></thead>
       <tbody>
       {% for l in page %}
         <tr>
-          <td>{{ l.loan_id }}</td>
-          <td>{{ l.created_at|date:"d.m.Y" }}</td>
-          <td><a href="{% url 'staff:customer_detail' l.customer_id %}">{{ l.customer }}</a></td>
-          <td>{{ l.loan_type.type_name }}</td>
-          <td class="text-end">{{ l.amount|floatformat:0|intcomma }} ₸</td>
-          <td>{{ l.interest_rate }}%</td>
-          <td>{{ l.term_months }} mo</td>
-          <td>{{ l.status }}</td>
-          <td class="small">{{ l.approved_by|default:"" }}</td>
-          <td class="text-end">
+          <td data-label="#" class="text-muted col-opt">{{ l.loan_id }}</td>
+          <td data-label="Date" class="text-nowrap">{{ l.created_at|date:"d M Y" }}</td>
+          <td data-label="Customer"><a class="fw-semibold" href="{% url 'staff:customer_detail' l.customer_id %}">{{ l.customer }}</a></td>
+          <td data-label="Product">{{ l.loan_type.type_name }}</td>
+          <td data-label="Amount" class="text-end fw-semibold">{{ l.amount|floatformat:0|intcomma }} ₸</td>
+          <td data-label="Rate" class="text-end col-opt">{{ l.interest_rate }}%</td>
+          <td data-label="Term" class="text-end">{{ l.term_months }} mo</td>
+          <td data-label="Status">{% include "_status.html" with s=l.status %}</td>
+          <td data-label="Decided by" class="small text-muted col-opt">{{ l.approved_by|default:"—" }}</td>
+          <td class="row-actions">
             {% if l.status == 'pending' %}
               <form method="post" action="{% url 'staff:loan_decision' l.pk %}" class="d-inline"
                     onsubmit="return confirm('Approve loan #{{ l.loan_id }}? The money will be paid to the customer.');">{% csrf_token %}
                 <input type="hidden" name="back_status" value="{{ status }}">
-                <button name="decision" value="approve" class="btn btn-sm btn-success">Approve</button>
+                <button name="decision" value="approve" class="btn btn-sm btn-success"><i class="bi bi-check2"></i> Approve</button>
               </form>
               <form method="post" action="{% url 'staff:loan_decision' l.pk %}" class="d-inline"
                     onsubmit="return confirm('Reject loan #{{ l.loan_id }}?');">{% csrf_token %}
                 <input type="hidden" name="back_status" value="{{ status }}">
-                <button name="decision" value="reject" class="btn btn-sm btn-outline-danger">Reject</button>
+                <button name="decision" value="reject" class="btn btn-sm btn-outline-danger"><i class="bi bi-x"></i> Reject</button>
               </form>
             {% endif %}
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="10" class="empty-state">No loans with this status.</td></tr>
+        <tr><td colspan="10" class="empty-state"><i class="bi bi-inbox"></i>No loans with this status.</td></tr>
       {% endfor %}
       </tbody>
     </table>

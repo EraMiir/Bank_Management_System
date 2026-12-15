@@ -2,55 +2,66 @@
 {% load humanize %}
 {% block title %}{{ customer.full_name }} · Pi-bank Staff{% endblock %}
 {% block content %}
-<a href="{% url 'staff:customers' %}" class="text-decoration-none">&larr; Customers</a>
-<div class="d-flex justify-content-between align-items-center my-3">
-  <div>
-    <h1 class="h3 mb-0">{{ customer.full_name }}</h1>
-    <span class="text-muted">IIN {{ customer.iin }} · {{ customer.branch.branch_name }} · login: {{ login.username|default:"none" }}</span>
+<a href="{% url 'staff:customers' %}" class="back-link"><i class="bi bi-arrow-left"></i> Customers</a>
+<div class="page-head">
+  <div class="profile-head">
+    <span class="avatar avatar-lg">{{ customer.first_name|first }}{{ customer.last_name|first }}</span>
+    <div>
+      <h1>{{ customer.full_name }}</h1>
+      <div class="sub">IIN <span class="mono">{{ customer.iin }}</span> · {{ customer.branch.branch_name }} ·
+        {% if login %}login <b>@{{ login.username }}</b>{% else %}no login{% endif %}</div>
+    </div>
   </div>
   <div class="d-flex gap-2">
-    <a class="btn btn-outline-primary" href="{% url 'staff:customer_edit' customer.pk %}">Edit</a>
-    <a class="btn btn-primary" href="{% url 'staff:account_open' %}?customer={{ customer.pk }}">Open account</a>
     <form method="post" action="{% url 'staff:customer_delete' customer.pk %}"
           onsubmit="return confirm('Delete {{ customer.full_name }}? This cannot be undone.');">{% csrf_token %}
-      <button class="btn btn-outline-danger">Delete</button>
+      <button class="btn btn-outline-danger" title="Delete customer"><i class="bi bi-trash"></i></button>
     </form>
+    <a class="btn btn-outline-primary" href="{% url 'staff:customer_edit' customer.pk %}"><i class="bi bi-pencil"></i> Edit</a>
+    <a class="btn btn-primary" href="{% url 'staff:account_open' %}?customer={{ customer.pk }}"><i class="bi bi-plus-lg"></i> Open account</a>
   </div>
 </div>
+
 <div class="row g-3">
   <div class="col-lg-5">
-    <div class="card p-3">
-      <table class="table table-sm mb-0">
-        <tr><th>Phone</th><td>{{ customer.phone }}</td></tr>
-        <tr><th>Email</th><td>{{ customer.email|default:"—" }}</td></tr>
-        <tr><th>Address</th><td>{{ customer.address|default:"—" }}</td></tr>
-        <tr><th>Born</th><td>{{ customer.birth_date|date:"d.m.Y" }}</td></tr>
-        <tr><th>Registered</th><td>{{ customer.registered_at|date:"d.m.Y" }}</td></tr>
-      </table>
+    <div class="card">
+      <div class="card-header">Personal details</div>
+      <dl class="detail-list px-3 py-1">
+        <div><dt>Phone</dt><dd>{{ customer.phone }}</dd></div>
+        <div><dt>Email</dt><dd>{{ customer.email|default:"—" }}</dd></div>
+        <div><dt>Address</dt><dd>{{ customer.address|default:"—" }}</dd></div>
+        <div><dt>Born</dt><dd>{{ customer.birth_date|date:"d M Y" }}</dd></div>
+        <div><dt>Customer since</dt><dd>{{ customer.registered_at|date:"d M Y" }}</dd></div>
+      </dl>
     </div>
   </div>
   <div class="col-lg-7">
     <div class="card mb-3">
-      <div class="card-header bg-body fw-semibold">Accounts</div>
-      <table class="table table-hover mb-0">
-        {% for a in accounts %}
-          <tr>
-            <td><a href="{% url 'staff:account_detail' a.pk %}"><code>{{ a.account_number }}</code></a></td>
-            <td>{{ a.account_type.type_name }}</td>
-            <td class="text-end">{{ a.balance|floatformat:2|intcomma }} {{ a.currency }}</td>
-            <td>{{ a.status }}</td>
-          </tr>
-        {% empty %}<tr><td class="empty-state">No accounts.</td></tr>{% endfor %}
-      </table>
+      <div class="card-header d-flex justify-content-between"><span>Accounts</span><span class="text-muted fw-normal small">{{ accounts|length }}</span></div>
+      <div class="table-responsive">
+        <table class="table table-hover table-stack">
+          {% for a in accounts %}
+            <tr>
+              <td data-label="Number"><a href="{% url 'staff:account_detail' a.pk %}"><code class="acc">{{ a.account_number }}</code></a></td>
+              <td data-label="Type">{{ a.account_type.type_name }}</td>
+              <td data-label="Balance" class="text-end fw-semibold">{{ a.balance|floatformat:2|intcomma }} <span class="text-muted fw-normal small">{{ a.currency }}</span></td>
+              <td data-label="Status" class="text-end">{% include "_status.html" with s=a.status %}</td>
+            </tr>
+          {% empty %}<tr><td class="empty-state"><i class="bi bi-wallet2"></i>No accounts yet.</td></tr>{% endfor %}
+        </table>
+      </div>
     </div>
     <div class="card">
-      <div class="card-header bg-body fw-semibold">Loans</div>
-      <table class="table mb-0">
-        {% for l in loans %}
-          <tr><td>#{{ l.loan_id }}</td><td>{{ l.loan_type.type_name }}</td>
-            <td class="text-end">{{ l.amount|floatformat:0|intcomma }} ₸</td><td>{{ l.status }}</td></tr>
-        {% empty %}<tr><td class="empty-state">No loans.</td></tr>{% endfor %}
-      </table>
+      <div class="card-header d-flex justify-content-between"><span>Loans</span><span class="text-muted fw-normal small">{{ loans|length }}</span></div>
+      <div class="table-responsive">
+        <table class="table table-stack">
+          {% for l in loans %}
+            <tr><td data-label="#" class="text-muted">#{{ l.loan_id }}</td><td data-label="Product">{{ l.loan_type.type_name }}</td>
+              <td data-label="Amount" class="text-end fw-semibold">{{ l.amount|floatformat:0|intcomma }} ₸</td>
+              <td data-label="Status" class="text-end">{% include "_status.html" with s=l.status %}</td></tr>
+          {% empty %}<tr><td class="empty-state"><i class="bi bi-cash-stack"></i>No loans.</td></tr>{% endfor %}
+        </table>
+      </div>
     </div>
   </div>
 </div>

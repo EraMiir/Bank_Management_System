@@ -2,35 +2,45 @@
 {% load humanize %}
 {% block title %}Customers · Pi-bank Staff{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h3 mb-0">Customers</h1>
+<div class="page-head">
+  <div>
+    <h1>Customers</h1>
+    <div class="sub">{{ page.paginator.count|intcomma }} customer{{ page.paginator.count|pluralize }}{% if request.GET.q or request.GET.branch %} match the search{% endif %}</div>
+  </div>
   <a class="btn btn-primary" href="{% url 'staff:customer_new' %}"><i class="bi bi-person-plus"></i> New customer</a>
 </div>
-<form class="card p-3 mb-3" method="get">
-  <div class="row g-2 align-items-end">
-    <div class="col-md-6">{{ form.q }}</div>
-    <div class="col-md-4">{{ form.branch }}</div>
-    <div class="col-md-2 d-flex gap-2"><button class="btn btn-primary w-100">Search</button>
-      <a class="btn btn-outline-secondary" href="{% url 'staff:customers' %}">Reset</a></div>
+
+<form class="filter-card" method="get">
+  <div class="row g-2 align-items-center">
+    <div class="col-md"><div class="search-input"><i class="bi bi-search"></i>{{ form.q }}</div></div>
+    <div class="col-md">{{ form.branch }}</div>
+    <div class="col-md-auto d-flex gap-2">
+      <button class="btn btn-primary flex-fill">Search</button>
+      <a class="btn btn-ghost" href="{% url 'staff:customers' %}" title="Reset"><i class="bi bi-x-lg"></i></a>
+    </div>
   </div>
 </form>
-<div class="card">
+
+<div class="card table-card">
   <div class="table-responsive">
-    <table class="table table-hover mb-0">
-      <thead><tr><th>Name</th><th>IIN</th><th>Phone</th><th>Branch</th><th class="text-center">Accounts</th><th class="text-end">KZT balance</th><th></th></tr></thead>
+    <table class="table table-hover table-stack">
+      <thead><tr><th>Customer</th><th>IIN</th><th class="col-opt">Phone</th><th class="col-opt">Branch</th><th class="text-end">Accounts</th><th class="text-end">KZT balance</th><th></th></tr></thead>
       <tbody>
       {% for c in page %}
         <tr>
-          <td><a href="{% url 'staff:customer_detail' c.pk %}">{{ c.first_name }} {{ c.last_name }}</a></td>
-          <td>{{ c.iin }}</td>
-          <td>{{ c.phone }}</td>
-          <td>{{ c.branch.city }}</td>
-          <td class="text-center">{{ c.n_accounts }}</td>
-          <td class="text-end">{{ c.kzt_balance|default:0|floatformat:2|intcomma }}</td>
-          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'staff:customer_edit' c.pk %}">Edit</a></td>
+          <td data-label="Customer">
+            <a class="d-inline-flex align-items-center gap-2 fw-semibold" href="{% url 'staff:customer_detail' c.pk %}">
+              <span class="avatar">{{ c.first_name|first }}{{ c.last_name|first }}</span>{{ c.first_name }} {{ c.last_name }}</a>
+          </td>
+          <td data-label="IIN" class="mono">{{ c.iin }}</td>
+          <td data-label="Phone" class="text-muted col-opt">{{ c.phone }}</td>
+          <td data-label="Branch" class="col-opt">{{ c.branch.city }}</td>
+          <td data-label="Accounts" class="text-end">{{ c.n_accounts }}</td>
+          <td data-label="KZT balance" class="text-end fw-semibold">{{ c.kzt_balance|default:0|floatformat:2|intcomma }}</td>
+          <td class="row-actions"><a class="btn btn-sm btn-ghost" href="{% url 'staff:customer_edit' c.pk %}"><i class="bi bi-pencil"></i> Edit</a></td>
         </tr>
       {% empty %}
-        <tr><td colspan="7" class="empty-state">No customers found.</td></tr>
+        <tr><td colspan="7" class="empty-state"><i class="bi bi-search"></i>No customers found. Try another name, IIN or phone.</td></tr>
       {% endfor %}
       </tbody>
     </table>

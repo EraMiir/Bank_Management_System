@@ -1,0 +1,2 @@
+{# Operation type with an icon. Use: {% include "_txtype.html" with t=transaction.transaction_type %} #}
+<span class="tx-type tx-{{ t }}"><i class="bi {% if t == 'deposit' %}bi-arrow-down-left{% elif t == 'withdrawal' %}bi-arrow-up-right{% else %}bi-arrow-left-right{% endif %}"></i>{{ t|capfirst }}</span>

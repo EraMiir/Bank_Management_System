@@ -51,6 +51,13 @@ def as_float(value):
     return float(value) if value is not None else 0.0
 
 
+def percent_change(now, before):
+    """Change in % against the previous period, or None when there is nothing to compare with."""
+    if not before:
+        return None
+    return round((now - before) / before * 100, 1)
+
+
 @admin_required
 def index(request):
     branch_id = request.GET.get("branch") or None
@@ -59,15 +66,20 @@ def index(request):
     period = request.GET.get("period", "ytd")
     if period not in dict(PERIODS):
         period = "ytd"
-    params = {"branch": int(branch_id) if branch_id else None, "date_from": period_start(period)}
+    date_from = period_start(period)
+    # The previous period has the same length and ends where this one starts (no previous period for "All time")
+    prev_from = date_from - (date.today() - date_from) if date_from else None
+    params = {"branch": int(branch_id) if branch_id else None, "date_from": date_from, "prev_from": prev_from}
 
     context = {
         "branches": Branch.objects.all(), "periods": PERIODS,
-        "branch_id": params["branch"], "period": period,
+        "branch_id": params["branch"], "period": period, "period_label": dict(PERIODS)[period],
         "loaded_at": timezone.now(), "error": None,
         "sql": {
             "Customers": Q.KPI_CUSTOMERS, "KZT balance": Q.KPI_BALANCE,
             "Transaction volume": Q.KPI_VOLUME, "Active loan portfolio": Q.KPI_LOANS,
+            "Trend: new customers": Q.TREND_NEW_CUSTOMERS, "Trend: net money in": Q.TREND_NET_FLOW,
+            "Trend: volume in the previous period": Q.TREND_VOLUME_PREV,
             "Monthly volume chart": Q.CHART_MONTHLY, "Balance by branch chart": Q.CHART_BRANCHES,
             "Loans by status chart": Q.CHART_LOAN_STATUS, "Top customers table": Q.TABLE_TOP_CUSTOMERS,
             "Loan products table": Q.TABLE_LOAN_PRODUCTS,
@@ -81,6 +93,15 @@ def index(request):
             balance = cur.fetchone()[0]
         volume = fetch_one(Q.KPI_VOLUME, params)
         loans = fetch_one(Q.KPI_LOANS, params)
+
+        trend = {"has_prev": date_from is not None}
+        trend["net_flow"] = as_float(fetch_one(Q.TREND_NET_FLOW, params).get("net_flow"))
+        if date_from is not None:
+            new_customers = fetch_one(Q.TREND_NEW_CUSTOMERS, params)
+            trend["new_customers"] = new_customers.get("this_period", 0)
+            trend["new_customers_prev"] = new_customers.get("prev_period", 0)
+            prev_volume = as_float(fetch_one(Q.TREND_VOLUME_PREV, params).get("volume"))
+            trend["volume_pct"] = percent_change(as_float(volume.get("volume")), prev_volume)
 
         monthly = fetch_all(Q.CHART_MONTHLY, params)
         months = sorted({r["month"] for r in monthly})
@@ -112,6 +133,7 @@ def index(request):
                 "portfolio": loans.get("portfolio", 0), "active_loans": loans.get("active_loans", 0),
                 "pending": loans.get("pending", 0),
             },
+            "trend": trend,
             "monthly_chart": monthly_chart, "branch_chart": branch_chart, "status_chart": status_chart,
             "top_customers": fetch_all(Q.TABLE_TOP_CUSTOMERS, params),
             "loan_products": fetch_all(Q.TABLE_LOAN_PRODUCTS, params),

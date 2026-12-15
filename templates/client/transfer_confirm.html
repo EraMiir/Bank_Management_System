@@ -3,31 +3,41 @@
 {% block title %}Confirm transfer · Pi-bank{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
-  <div class="col-lg-6">
-    <div class="card p-4">
-      <h1 class="h4 mb-3">Please check and confirm</h1>
-      <table class="table">
-        <tr><th>From</th><td><code>{{ data.from_account.account_number }}</code></td></tr>
-        <tr><th>To</th><td><code>{{ to_account.account_number }}</code> · {{ to_account.customer.first_name }} {{ to_account.customer.last_name|slice:":1" }}.</td></tr>
-        <tr><th>Amount</th><td class="fs-5 fw-bold">{{ data.amount|floatformat:2|intcomma }} {{ data.from_account.currency }}</td></tr>
-        <tr><th>Description</th><td>{{ data.description|default:"Transfer" }}</td></tr>
-        <tr><th>Balance after</th><td>{{ balance_after|floatformat:2|intcomma }} {{ data.from_account.currency }}</td></tr>
-      </table>
-      <form method="post" id="confirm-form">{% csrf_token %}
-        <input type="hidden" name="token" value="{{ token }}">
-        <div class="d-flex gap-2">
-          <button class="btn btn-success flex-fill" id="confirm-btn"><i class="bi bi-check2"></i> Confirm transfer</button>
-          <a class="btn btn-outline-secondary flex-fill" href="{% url 'client:transfer' %}?edit=1">Change</a>
+  <div class="col-lg-7 col-xl-6">
+    <div class="stepper" aria-label="Transfer steps">
+      <div class="step done"><span class="dot"><i class="bi bi-check"></i></span> Details</div><span class="line done"></span>
+      <div class="step now"><span class="dot">2</span> Confirm</div><span class="line"></span>
+      <div class="step"><span class="dot">3</span> Done</div>
+    </div>
+    <div class="card">
+      <div class="p-4">
+        <div class="text-center mb-3">
+          <div class="text-muted small">You are sending</div>
+          <div class="amount-big">{{ data.amount|floatformat:2|intcomma }} <span class="fs-5 text-muted">{{ data.from_account.currency }}</span></div>
+          <div class="text-muted small">to {{ to_account.customer.first_name }} {{ to_account.customer.last_name|slice:":1" }}.</div>
         </div>
-      </form>
-      <script>
-        // One click is enough: the button switches off while the transfer is being sent
-        document.getElementById("confirm-form").addEventListener("submit", function () {
-          const btn = document.getElementById("confirm-btn");
-          btn.disabled = true;
-          btn.textContent = "Sending...";
-        });
-      </script>
+        <dl class="detail-list receipt mb-4">
+          <div><dt>From</dt><dd class="mono">{{ data.from_account.account_number }}</dd></div>
+          <div><dt>To</dt><dd><span class="mono">{{ to_account.account_number }}</span></dd></div>
+          <div><dt>Description</dt><dd>{{ data.description|default:"Transfer" }}</dd></div>
+          <div><dt>Balance after</dt><dd>{{ balance_after|floatformat:2|intcomma }} {{ data.from_account.currency }}</dd></div>
+        </dl>
+        <form method="post" id="confirm-form">{% csrf_token %}
+          <input type="hidden" name="token" value="{{ token }}">
+          <div class="d-flex gap-2">
+            <a class="btn btn-ghost flex-fill" href="{% url 'client:transfer' %}?edit=1"><i class="bi bi-arrow-left"></i> Change</a>
+            <button class="btn btn-success flex-fill py-2" id="confirm-btn"><i class="bi bi-check2"></i> Confirm transfer</button>
+          </div>
+        </form>
+        <script>
+          // One click is enough: the button switches off while the transfer is being sent
+          document.getElementById("confirm-form").addEventListener("submit", function () {
+            const btn = document.getElementById("confirm-btn");
+            btn.disabled = true;
+            btn.textContent = "Sending...";
+          });
+        </script>
+      </div>
     </div>
   </div>
 </div>

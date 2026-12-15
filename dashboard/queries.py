@@ -4,6 +4,8 @@ They are kept here as plain SQL so they can be shown during the defense.
 Parameters:
     %(branch)s     branch_id, or NULL for all branches
     %(date_from)s  start of the period, or NULL for all time
+    %(prev_from)s  start of the previous period of the same length, or NULL
+                   (the previous period runs from prev_from up to date_from)
 """
 
 KPI_CUSTOMERS = """
@@ -41,6 +43,39 @@ SELECT COALESCE(SUM(l.amount), 0) AS portfolio,
 FROM loans l
 JOIN accounts a ON a.account_id = l.account_id
 WHERE l.status = 'approved'
+  AND (%(branch)s::int IS NULL OR a.branch_id = %(branch)s::int)
+"""
+
+# ---- Trends: the small coloured change under each KPI ----
+
+TREND_NEW_CUSTOMERS = """
+SELECT COUNT(*) FILTER (WHERE registered_at >= %(date_from)s::date)                AS this_period,
+       COUNT(*) FILTER (WHERE registered_at >= %(prev_from)s::date
+                          AND registered_at <  %(date_from)s::date)               AS prev_period
+FROM customers
+WHERE (%(branch)s::int IS NULL OR branch_id = %(branch)s::int)
+"""
+
+TREND_NET_FLOW = """
+SELECT COALESCE(SUM(CASE WHEN t.transaction_type = 'deposit'    THEN t.amount
+                         WHEN t.transaction_type = 'withdrawal' THEN -t.amount
+                         ELSE 0 END), 0) AS net_flow
+FROM transactions t
+JOIN accounts a ON a.account_id = COALESCE(t.to_account_id, t.from_account_id)
+WHERE t.status = 'completed'
+  AND a.currency = 'KZT'
+  AND (%(date_from)s::date IS NULL OR t.created_at >= %(date_from)s::date)
+  AND (%(branch)s::int IS NULL OR a.branch_id = %(branch)s::int)
+"""
+
+TREND_VOLUME_PREV = """
+SELECT COALESCE(SUM(t.amount), 0) AS volume
+FROM transactions t
+JOIN accounts a ON a.account_id = COALESCE(t.to_account_id, t.from_account_id)
+WHERE t.status = 'completed'
+  AND a.currency = 'KZT'
+  AND t.created_at >= %(prev_from)s::date
+  AND t.created_at <  %(date_from)s::date
   AND (%(branch)s::int IS NULL OR a.branch_id = %(branch)s::int)
 """
 

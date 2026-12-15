@@ -1,32 +1,44 @@
 {% extends "base.html" %}
 {% block title %}Profile · Pi-bank{% endblock %}
 {% block content %}
+<div class="page-head">
+  <div class="profile-head">
+    <span class="avatar avatar-lg">{{ customer.first_name|first }}{{ customer.last_name|first }}</span>
+    <div>
+      <h1>{{ customer.first_name }} {{ customer.last_name }}</h1>
+      <div class="sub">Customer since {{ customer.registered_at|date:"F Y" }} · {{ customer.branch.branch_name }}</div>
+    </div>
+  </div>
+</div>
 <div class="row g-4">
   <div class="col-lg-6">
-    <div class="card p-4">
-      <h1 class="h4 mb-3">My profile</h1>
-      <table class="table mb-0">
-        <tr><th>Name</th><td>{{ customer.first_name }} {{ customer.last_name }}</td></tr>
-        <tr><th>IIN</th><td>{{ customer.iin }}</td></tr>
-        <tr><th>Date of birth</th><td>{{ customer.birth_date|date:"d.m.Y" }}</td></tr>
-        <tr><th>Branch</th><td>{{ customer.branch.branch_name }}</td></tr>
-        <tr><th>Customer since</th><td>{{ customer.registered_at|date:"d.m.Y" }}</td></tr>
-      </table>
+    <div class="card h-100">
+      <div class="card-header">Personal details</div>
+      <dl class="detail-list px-3 py-1">
+        <div><dt>Name</dt><dd>{{ customer.first_name }} {{ customer.last_name }}</dd></div>
+        <div><dt>IIN</dt><dd class="mono">{{ customer.iin }}</dd></div>
+        <div><dt>Date of birth</dt><dd>{{ customer.birth_date|date:"d M Y" }}</dd></div>
+        <div><dt>Branch</dt><dd>{{ customer.branch.branch_name }}</dd></div>
+        <div><dt>Customer since</dt><dd>{{ customer.registered_at|date:"d M Y" }}</dd></div>
+      </dl>
+      <div class="px-3 pb-3 small text-muted"><i class="bi bi-lock"></i> To change these details, visit a branch.</div>
     </div>
   </div>
   <div class="col-lg-6">
-    <div class="card p-4">
-      <h2 class="h5 mb-3">Contact details</h2>
-      <form method="post" novalidate>{% csrf_token %}
-        {% for field in form %}
-          <div class="mb-3">
-            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-            {{ field }}
-            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-          </div>
-        {% endfor %}
-        <button class="btn btn-primary">Save</button>
-      </form>
+    <div class="card h-100">
+      <div class="card-header">Contact details</div>
+      <div class="p-3">
+        <form method="post" novalidate>{% csrf_token %}
+          {% for field in form %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+          <button class="btn btn-primary"><i class="bi bi-check2"></i> Save changes</button>
+        </form>
+      </div>
     </div>
   </div>
 </div>

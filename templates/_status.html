@@ -1,0 +1,6 @@
+{# Coloured status label. Use: {% include "_status.html" with s=object.status %} #}
+{% if s == 'active' or s == 'completed' or s == 'approved' or s == 'paid' %}<span class="pill pill-success">{{ s|capfirst }}</span>
+{% elif s == 'pending' or s == 'frozen' %}<span class="pill pill-warning">{{ s|capfirst }}</span>
+{% elif s == 'scheduled' %}<span class="pill pill-info">{{ s|capfirst }}</span>
+{% elif s == 'rejected' or s == 'failed' or s == 'late' or s == 'blocked' or s == 'cancelled' %}<span class="pill pill-danger">{{ s|capfirst }}</span>
+{% else %}<span class="pill">{{ s|capfirst }}</span>{% endif %}
